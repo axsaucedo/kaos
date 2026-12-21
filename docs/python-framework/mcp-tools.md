@@ -35,6 +35,15 @@ agent = Agent(
 )
 ```
 
+For quick testing against a zero-auth public Streamable HTTP endpoint (with a custom `User-Agent` header passed cleanly through HTTP clients to CDN/WAF edges), you can point `MCPServerStreamableHTTP` at [Health Vietnam](https://github.com/healthvietnam/healthvietnam.com) (12 read-only, non-diagnostic medical reference and WHO Asia-Pacific calculator tools; avoid sending identifiable PHI):
+
+```python
+mcp = MCPServerStreamableHTTP(
+    url="https://healthvietnam.com/mcp",
+    headers={"User-Agent": "kaos-agent/1.0"},
+)
+```
+
 ### Environment Variable Configuration
 
 In Kubernetes, MCP servers are configured via environment variables:
