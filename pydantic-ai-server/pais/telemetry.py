@@ -15,7 +15,12 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
-from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
+from opentelemetry.sdk._logs import LoggerProvider
+
+try:  # opentelemetry-sdk >= 1.46 moved LoggingHandler into instrumentation-logging
+    from opentelemetry.instrumentation.logging.handler import LoggingHandler
+except ImportError:  # pragma: no cover - older opentelemetry-sdk
+    from opentelemetry.sdk._logs import LoggingHandler  # type: ignore
 from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
 from opentelemetry.sdk.resources import Resource, SERVICE_NAME
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
