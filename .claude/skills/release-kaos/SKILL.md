@@ -150,6 +150,9 @@ helm upgrade kaos kaos/kaos-operator --version $VERSION_NUM -n kaos-system \
   --set controllerManager.manager.image.tag=$VERSION_NUM \
   --set defaultImages.agentRuntime=axsauze/kaos-agent:$VERSION_NUM \
   --set defaultImages.mcpPythonString=axsauze/kaos-mcp-python-string:$VERSION_NUM \
+  --set defaultImages.mcpPctxCodemode=axsauze/kaos-mcp-pctx-codemode:$VERSION_NUM \
+  --set defaultImages.mcpFastmcpCodemode=axsauze/kaos-mcp-fastmcp-codemode:$VERSION_NUM \
+  --set defaultImages.memoryService=axsauze/kaos-memory-service:$VERSION_NUM \
   --reuse-values
 
 # Verify operator image updated
