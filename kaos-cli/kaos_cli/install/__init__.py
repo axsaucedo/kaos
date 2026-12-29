@@ -529,6 +529,20 @@ def uninstall_command(
         typer.echo("Error: helm is not installed.", err=True)
         sys.exit(1)
 
+    status = run_helm_command(
+        ["status", release_name, "--namespace", namespace], check=False
+    )
+    if status.returncode != 0:
+        if "not found" in status.stderr.lower():
+            typer.echo(
+                f"Release '{release_name}' not found in namespace '{namespace}'. "
+                "Nothing was deleted.",
+                err=True,
+            )
+        else:
+            typer.echo(f"Error: {status.stderr}", err=True)
+        sys.exit(1)
+
     # Uninstall monitoring if requested
     if monitoring_enabled:
         _uninstall_monitoring(monitoring_enabled, namespace)
@@ -553,8 +567,6 @@ def uninstall_command(
 
     if result.returncode == 0:
         typer.echo("✅ KAOS operator uninstalled successfully!")
-    elif "not found" in result.stderr.lower():
-        typer.echo(f"Release '{release_name}' not found in namespace '{namespace}'.")
     else:
         typer.echo(f"Error: {result.stderr}", err=True)
         sys.exit(1)
