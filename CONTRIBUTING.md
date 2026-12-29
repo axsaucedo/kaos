@@ -6,7 +6,7 @@ Thank you for your interest in contributing! This document provides guidelines a
 
 ### Prerequisites
 
-- Go 1.24+
+- Go 1.27+
 - Python 3.12+
 - Docker
 - kubectl
