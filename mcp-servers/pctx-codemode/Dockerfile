@@ -10,11 +10,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Install pctx globally
-RUN npm install -g @portofcontext/pctx
+# Pinned, because its commands change between versions
+RUN npm install -g @portofcontext/pctx@1.0.0
 
-# Copy entrypoint script
-COPY entrypoint.sh /app/entrypoint.sh
+# Copy the scripts
+COPY entrypoint.sh proxy.mjs /app/
 RUN chmod +x /app/entrypoint.sh
 
 # Default port for MCP HTTP transport

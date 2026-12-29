@@ -16,7 +16,7 @@ fi
 echo "Starting pctx with config:"
 cat /app/pctx.json | sed 's/"token":[^,}]*/"token":"***"/g'
 
-# Start pctx MCP server
-# --host 0.0.0.0 binds to all interfaces for container access
-# --port 8000 matches KAOS MCP server conventions
-exec pctx mcp start --host 0.0.0.0 --port 8000 --config /app/pctx.json
+# pctx refuses requests whose Host isn't localhost, so it listens on localhost only,
+# and the forwarder takes the requests of other pods on port 8000.
+node /app/proxy.mjs &
+exec pctx code-mode start --host 127.0.0.1 --port 8001 --config /app/pctx.json

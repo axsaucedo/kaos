@@ -90,7 +90,7 @@ jobs:
             pytest_filter: "test_multi_agent_telemetry_example"
           - name: examples-code-mode
             files: "e2e/test_examples_e2e.py"
-            pytest_filter: "test_fastmcp_codemode_example"
+            pytest_filter: "test_fastmcp_codemode_example or test_unified_mcp_gateway_example"
           - name: example-custom-agent
             files: "e2e/test_examples_e2e.py"
             pytest_filter: "test_custom_agent_example"

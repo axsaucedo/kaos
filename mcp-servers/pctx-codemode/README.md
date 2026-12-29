@@ -116,3 +116,10 @@ docker run -p 8000:8000 -e PCTX_CONFIG='{"name":"test","version":"1.0.0","server
 - [pctx GitHub](https://github.com/portofcontext/pctx)
 - [pctx Config Guide](https://github.com/portofcontext/pctx/blob/main/docs/config.md)
 - [Code Mode Explained](https://www.anthropic.com/engineering/code-execution-with-mcp)
+
+## Why there is a forwarder
+
+pctx accepts only requests whose Host is `localhost`, and has no setting for it. It listens on
+port 8001 inside the container, and `proxy.mjs` passes the requests of other pods on from port 8000.
+The pctx version is pinned in the `Dockerfile`. When raising it, check whether pctx has a setting for
+allowed hosts by then, and drop the forwarder if it does.
