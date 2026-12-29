@@ -65,7 +65,7 @@ kaos system install
 
 # Create a few resources
 kaos modelapi deploy my-api --mode Hosted --model "smollm2:135m"
-kaos agent deploy my-agent --modelapi my-api --model "smollm2:135m"
+kaos agent deploy my-agent --modelapi my-api --model "smollm2:135m" --wait --wait-timeout 600
 
 # Send a request
 kaos agent invoke my-agent --message "Hello"
@@ -121,13 +121,11 @@ kind: MCPServer
 metadata:
   name: echo-tools
 spec:
-  type: python-runtime
-  config:
-    tools:
-      fromString: |
-        def echo(message: str) -> str:
-            """Echo back the message."""
-            return f"Echo: {message}"
+  runtime: python-string
+  params: |
+    def echo(message: str) -> str:
+        """Echo back the message."""
+        return f"Echo: {message}"
 
 ---
 apiVersion: kaos.tools/v1alpha1
@@ -136,24 +134,27 @@ metadata:
   name: assistant
 spec:
   modelAPI: ollama
+  model: "smollm2:135m"
   mcpServers:
     - echo-tools
   config:
     description: "AI assistant with echo tools"
     instructions: "You are a helpful assistant."
-    env:
-      - name: MODEL_NAME
-        value: "ollama/smollm2:135m"
 ```
 
 ```bash
 kubectl apply -f simple-agent.yaml
 
-# Wait for pods to be ready
-kubectl wait --for=condition=ready pod -l agent=assistant --timeout=120s
+# Wait for the agent, which starts once its model and tools are ready
+kubectl wait agent/assistant --for=jsonpath='{.status.ready}'=true --timeout=600s
 
-# Port-forward and test
+# Forward the port, and leave this running
 kubectl port-forward svc/agent-assistant 8000:8000
+```
+
+Send a request from a second terminal:
+
+```bash
 curl http://localhost:8000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model": "assistant", "messages": [{"role": "user", "content": "Hello!"}]}'
@@ -244,7 +245,7 @@ See [`operator/config/samples/`](operator/config/samples/) for examples:
 1. **Simple Agent** - Single agent with echo MCP tool
 2. **Multi-Agent** - Coordinator with worker agents
 3. **Hierarchical** - Multi-level agent hierarchy
-4. **Custom Tools** - Dynamic tool creation with `tools.fromString`
+4. **Custom Tools** - Dynamic tool creation with the `python-string` runtime
 
 ## License
 
