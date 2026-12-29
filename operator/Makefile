@@ -157,7 +157,7 @@ e2e-test-seq:
 # Clean up E2E test resources
 e2e-clean:
 	@echo "Cleaning up E2E test resources..."
-	-kaos system uninstall --gateway-enabled --metallb-enabled 2>/dev/null || helm uninstall kaos -n kaos-system 2>/dev/null || true
+	-kaos system uninstall --yes --gateway-enabled --metallb-enabled 2>/dev/null || helm uninstall kaos -n kaos-system 2>/dev/null || true
 	-kubectl delete namespace kaos-system --wait=false 2>/dev/null || true
 	-kubectl get ns -o name | grep e2e | xargs -I{} kubectl delete {} --wait=false 2>/dev/null || true
 	@sleep 3

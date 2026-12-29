@@ -523,6 +523,7 @@ def uninstall_command(
     gateway_enabled: bool = False,
     metallb_enabled: bool = False,
     pgvector_memory_enabled: bool = False,
+    yes: bool = False,
 ) -> None:
     """Uninstall the KAOS operator using Helm."""
     if not check_helm_installed():
@@ -542,6 +543,13 @@ def uninstall_command(
         else:
             typer.echo(f"Error: {status.stderr}", err=True)
         sys.exit(1)
+
+    typer.echo(
+        "Will delete every Agent, MCPServer and ModelAPI in all namespaces, "
+        "and their CRDs."
+    )
+    if not yes:
+        typer.confirm("Uninstall KAOS?", default=False, abort=True)
 
     # Uninstall monitoring if requested
     if monitoring_enabled:
