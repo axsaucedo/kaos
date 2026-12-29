@@ -642,10 +642,6 @@ class LongTermStore:
         self._score_threshold = score_threshold
         self._rerank = rerank
         self._memory = Memory.from_config(config)
-        self._model_errors: List[Exception] = []
-        llm = getattr(self._memory, "llm", None)
-        if llm is not None:
-            llm.generate_response = self._noting_errors(llm.generate_response)
         # Mem0's dedup candidate search and insert are separate operations. Keep
         # them atomic within a service replica so overlapping session folds see
         # records that just finished consolidating.
@@ -653,18 +649,6 @@ class LongTermStore:
         # A MemoryStore is the group boundary. Its configured vector collection
         # is the service's existing, always-present binding identity.
         self.group = block.collection_name
-
-    def _noting_errors(self, generate: Callable[..., Any]) -> Callable[..., Any]:
-        """Remember a failed model call, which Mem0 hides behind an empty result."""
-
-        def noting(*args: Any, **kwargs: Any) -> Any:
-            try:
-                return generate(*args, **kwargs)
-            except Exception as exc:
-                self._model_errors.append(exc)
-                raise
-
-        return noting
 
     @staticmethod
     def _results(raw: Any) -> List[Dict[str, Any]]:
@@ -674,10 +658,7 @@ class LongTermStore:
     def add(
         self, scope: Scope | Attribution, messages: Any, infer: bool = True
     ) -> List[Dict[str, Any]]:
-        """Store ``messages`` under ``scope``. With ``infer`` the engine extracts facts.
-
-        Raises when the model failed and nothing was stored, so that the caller can try again.
-        """
+        """Store ``messages`` under ``scope``. With ``infer`` the engine extracts facts."""
         if isinstance(scope, Scope):
             scope = Attribution(
                 principal=scope.principal,
@@ -685,12 +666,8 @@ class LongTermStore:
                 session_id=scope.session_id,
             )
         with self._consolidation_lock:
-            self._model_errors.clear()
             raw = self._memory.add(messages, infer=infer, **scope.write_kwargs(self.group))
-            results = self._results(raw)
-            if self._model_errors and not results:
-                raise self._model_errors[0]
-        return results
+        return self._results(raw)
 
     def recall(self, scope: Scope, query: str, top_k: int = 10) -> List[Dict[str, Any]]:
         """Return memories relevant to ``query`` visible at ``scope`` (pre-filtered by owner).
