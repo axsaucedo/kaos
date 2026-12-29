@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { useWhileOpen } from '@/hooks/useWhileOpen';
 import { useKubernetesConnection } from '@/contexts/KubernetesConnectionContext';
 import { 
   EnvVarEditorWithSecrets, 
@@ -60,7 +61,8 @@ const recordToArray = (record?: Record<string, string>) =>
 const arrayToRecord = (arr: { key: string; value: string }[]) =>
   arr.filter(item => item.key).reduce((acc, { key, value }) => ({ ...acc, [key]: value }), {});
 
-export function MCPServerEditDialog({ mcpServer, open, onClose }: MCPServerEditDialogProps) {
+export function MCPServerEditDialog({ mcpServer: latest, open, onClose }: MCPServerEditDialogProps) {
+  const mcpServer = useWhileOpen(latest, open);
   const { toast } = useToast();
   const { updateMCPServer } = useKubernetesConnection();
   const [envVars, setEnvVars] = useState<EnvVarEntry[]>([]);

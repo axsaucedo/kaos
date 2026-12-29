@@ -29,6 +29,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { useToast } from '@/hooks/use-toast';
+import { useWhileOpen } from '@/hooks/useWhileOpen';
 import { useKubernetesStore } from '@/stores/kubernetesStore';
 import { useKubernetesConnection } from '@/contexts/KubernetesConnectionContext';
 import { LabelsAnnotationsEditor } from '@/components/shared/LabelsAnnotationsEditor';
@@ -85,7 +86,8 @@ const recordToArray = (record?: Record<string, string>) =>
 const arrayToRecord = (arr: { key: string; value: string }[]) =>
   arr.filter(item => item.key).reduce((acc, { key, value }) => ({ ...acc, [key]: value }), {});
 
-export function AgentEditDialog({ agent, open, onClose }: AgentEditDialogProps) {
+export function AgentEditDialog({ agent: latest, open, onClose }: AgentEditDialogProps) {
+  const agent = useWhileOpen(latest, open);
   const { toast } = useToast();
   const { modelAPIs, mcpServers, agents } = useKubernetesStore();
   const { updateAgent } = useKubernetesConnection();
