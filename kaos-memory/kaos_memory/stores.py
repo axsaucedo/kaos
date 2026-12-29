@@ -351,24 +351,34 @@ class ShortTermStore:
         return self.summary(scope), self.active_window(scope)
 
     def delete(self, scope: Scope) -> None:
-        """Delete conversational memory carrying the requested owner key."""
+        """Delete conversational memory carrying every owner key the scope names."""
         if scope.level is ScopeLevel.SESSION:
             owner_key = f"run:{scope.session_id}"
             keys = {scope_key(scope, self.group)}
         else:
             owner_key = scope_owner_key(scope, self.group)
             keys = set()
+        required = {owner_key}
+        if scope.level is ScopeLevel.AGENT and scope.principal is not None:
+            required.add(f"user_id:{scope.principal}")
         with self._lock:
-            rows = self.db.execute(
-                "SELECT scope_key FROM conversational_memory_attribution WHERE owner_key = ?",
-                (owner_key,),
-            ).fetchall()
-            keys.update(key for (key,) in rows)
+            owned = [
+                {
+                    key
+                    for (key,) in self.db.execute(
+                        "SELECT scope_key FROM conversational_memory_attribution "
+                        "WHERE owner_key = ?",
+                        (owner,),
+                    ).fetchall()
+                }
+                for owner in required
+            ]
+            keys.update(set.intersection(*owned))
             # Also find composite keys written by earlier versions so scoped erasure
             # continues to clean up pre-change conversational rows.
             for table in ("short_term_memory_window", "medium_term_memory_summaries"):
                 rows = self.db.execute(f"SELECT DISTINCT scope_key FROM {table}").fetchall()
-                keys.update(key for (key,) in rows if owner_key in key.split("|"))
+                keys.update(key for (key,) in rows if required <= set(key.split("|")))
             for key in keys:
                 self.db.execute("DELETE FROM short_term_memory_window WHERE scope_key = ?", (key,))
                 self.db.execute(
