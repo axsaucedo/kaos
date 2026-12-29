@@ -134,7 +134,8 @@ def _setup_log_export(resource: Any) -> None:
     otel_logs.set_logger_provider(logger_provider)
     handler = _KaosLoggingHandler(level=_log_level_int(), logger_provider=logger_provider)
     logging.getLogger().addHandler(handler)
-    LoggingInstrumentor().instrument(set_logging_format=False)
+    # The handler above is the only one that exports, so the instrumentor adds none.
+    LoggingInstrumentor().instrument(set_logging_format=True, enable_log_auto_instrumentation=False)
 
 
 def _setup_httpx_instrumentation() -> None:

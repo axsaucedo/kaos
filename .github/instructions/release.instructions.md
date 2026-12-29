@@ -197,6 +197,9 @@ helm upgrade kaos kaos/kaos-operator --version X.Y.Z -n kaos-system \
   --set controllerManager.manager.image.tag=X.Y.Z \
   --set defaultImages.agentRuntime=axsauze/kaos-agent:X.Y.Z \
   --set defaultImages.mcpPythonString=axsauze/kaos-mcp-python-string:X.Y.Z \
+  --set defaultImages.mcpPctxCodemode=axsauze/kaos-mcp-pctx-codemode:X.Y.Z \
+  --set defaultImages.mcpFastmcpCodemode=axsauze/kaos-mcp-fastmcp-codemode:X.Y.Z \
+  --set defaultImages.memoryService=axsauze/kaos-memory-service:X.Y.Z \
   --reuse-values
 
 # Verify operator image
@@ -263,6 +266,9 @@ helm upgrade kaos kaos/kaos-operator --version X.Y.Z -n kaos-system \
   --set controllerManager.manager.image.tag=X.Y.Z \
   --set defaultImages.agentRuntime=axsauze/kaos-agent:X.Y.Z \
   --set defaultImages.mcpPythonString=axsauze/kaos-mcp-python-string:X.Y.Z \
+  --set defaultImages.mcpPctxCodemode=axsauze/kaos-mcp-pctx-codemode:X.Y.Z \
+  --set defaultImages.mcpFastmcpCodemode=axsauze/kaos-mcp-fastmcp-codemode:X.Y.Z \
+  --set defaultImages.memoryService=axsauze/kaos-memory-service:X.Y.Z \
   --reuse-values
 ```
 

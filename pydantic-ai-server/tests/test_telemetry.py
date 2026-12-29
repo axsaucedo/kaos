@@ -3,6 +3,9 @@ Tests for OpenTelemetry instrumentation.
 """
 
 import os
+import subprocess
+import sys
+
 import pytest
 from unittest.mock import patch
 
@@ -172,3 +175,36 @@ class TestContextPropagation:
         carrier: dict = {}
         context = extract(carrier)
         assert context is not None
+
+
+def test_logs_keep_their_format_and_are_exported_once():
+    """Newer LoggingInstrumentor versions add a handler and drop otelTraceID by default."""
+    script = """
+import logging, os
+import pais.telemetry as telemetry
+from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
+from pais.server import configure_logging
+
+exporter = InMemoryLogRecordExporter()
+telemetry.BatchLogRecordProcessor = lambda _: SimpleLogRecordProcessor(exporter)
+configure_logging("INFO", otel_correlation=True)
+telemetry.init_otel()
+logging.getLogger("probe").warning("hello")
+bodies = [log.log_record.body for log in exporter.get_finished_logs()]
+print("exported", bodies.count("hello"), flush=True)
+os._exit(0)
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        env={
+            **os.environ,
+            "OTEL_SDK_DISABLED": "false",
+            "OTEL_SERVICE_NAME": "probe",
+            "OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:1",
+        },
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert "[trace_id=0 span_id=0] - hello" in result.stdout, result.stderr
+    assert "exported 1" in result.stdout
