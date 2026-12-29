@@ -136,3 +136,17 @@ def test_uninstall_deletes_nothing_when_the_release_is_not_there(monkeypatch):
     assert result.exit_code == 1
     assert "not found in namespace 'kaos-sytem'" in result.output
     assert calls == []
+
+
+def test_uninstall_asks_before_it_deletes_the_resources_of_all_namespaces(monkeypatch):
+    calls = _kubectl_and_helm(monkeypatch)
+
+    refused = runner.invoke(app, ["system", "uninstall"], input="n\n")
+
+    assert "every Agent, MCPServer and ModelAPI in all namespaces" in refused.output
+    assert calls == []
+
+    accepted = runner.invoke(app, ["system", "uninstall", "--yes"])
+
+    assert accepted.exit_code == 0, accepted.output
+    assert ["delete", "agents"] in [args[:2] for args in calls]
