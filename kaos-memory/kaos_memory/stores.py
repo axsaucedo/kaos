@@ -177,7 +177,8 @@ class _Backend:
         elif storage_type == "external":
             import psycopg
 
-            self._conn = psycopg.connect(target)
+            self._connect = lambda: psycopg.connect(target)
+            self._conn = self._connect()
             self.ph = "%s"
             serial = "BIGSERIAL PRIMARY KEY"
         else:
@@ -211,15 +212,23 @@ class _Backend:
             self.commit()
 
     def execute(self, sql: str, params: Tuple[Any, ...] = ()) -> Any:
-        sql = sql.replace("?", self.ph) if self.ph != "?" else sql
-        cur = self._conn.cursor()
-        cur.execute(sql, params)
-        return cur
+        return self._run("execute", sql, params)
 
     def executemany(self, sql: str, seq_of_params: List[Tuple[Any, ...]]) -> Any:
+        return self._run("executemany", sql, seq_of_params)
+
+    def _run(self, method: str, sql: str, params: Any) -> Any:
+        """Run a statement, and leave the connection usable for the next one if it fails."""
+        if self.kind == "external" and self._conn.closed:
+            self._conn = self._connect()
         sql = sql.replace("?", self.ph) if self.ph != "?" else sql
         cur = self._conn.cursor()
-        cur.executemany(sql, seq_of_params)
+        try:
+            getattr(cur, method)(sql, params)
+        except Exception:
+            if self.kind != "external" or not self._conn.closed:
+                self._conn.rollback()
+            raise
         return cur
 
     def commit(self) -> None:
