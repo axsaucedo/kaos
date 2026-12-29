@@ -80,7 +80,11 @@ def configure_logging(level: str = "INFO", otel_correlation: bool = False) -> No
         try:
             from opentelemetry.instrumentation.logging import LoggingInstrumentor
 
-            LoggingInstrumentor().instrument(set_logging_format=False)
+            # The format needs otelTraceID on each record, and init_otel() adds the only
+            # export handler. basicConfig() above already set the format, so it stays.
+            LoggingInstrumentor().instrument(
+                set_logging_format=True, enable_log_auto_instrumentation=False
+            )
         except Exception as e:
             logging.getLogger(__name__).warning(f"Failed to enable OTel log correlation: {e}")
 
