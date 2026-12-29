@@ -137,6 +137,7 @@ jobs:
         if: inputs.package-helm && inputs.helm-version != ''
         run: |
           VERSION=${{ inputs.helm-version }}
+          operator/hack/set-chart-version.sh "$VERSION"
           mkdir -p deploy/charts
           helm package operator/chart \
             --version "$VERSION" \
