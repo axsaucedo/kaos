@@ -54,7 +54,7 @@ KAOS is a Kubernetes-native framework for deploying and orchestrating AI agents 
 
 ### Option 1: KAOS CLI/UI
 
-For CLI/UI documentation, see the [CLI Guide](https://axsaucedo.github.io/kaos/cli/overview).
+For CLI/UI documentation, see the [CLI Guide](https://axsaucedo.github.io/kaos/latest/cli/overview).
 
 ```bash
 # Install the CLI
@@ -248,10 +248,10 @@ KAOS agents are powered by [**PAIS**](https://github.com/axsaucedo/pydantic-ai-s
 | Resource | Link |
 |----------|------|
 |  Full Documentation | [axsaucedo.github.io/kaos](https://axsaucedo.github.io/kaos) |
-|  Quick Start | [Getting Started](https://axsaucedo.github.io/kaos/getting-started/quickstart) |
-|  CLI Guide | [CLI Commands](https://axsaucedo.github.io/kaos/cli/commands) |
-|  Web UI | [UI Features](https://axsaucedo.github.io/kaos/ui/features) |
-|  Agent CRD | [Agent Reference](https://axsaucedo.github.io/kaos/operator/agent-crd) |
+|  Quick Start | [Getting Started](https://axsaucedo.github.io/kaos/latest/getting-started/quickstart) |
+|  CLI Guide | [CLI Commands](https://axsaucedo.github.io/kaos/latest/cli/commands) |
+|  Web UI | [UI Features](https://axsaucedo.github.io/kaos/latest/ui/features) |
+|  Agent CRD | [Agent Reference](https://axsaucedo.github.io/kaos/latest/operator/agent-crd) |
 |  Multi-Agent | [Multi-Agent Example](https://axsaucedo.github.io/kaos/latest/examples/multi-agent-telemetry) |
 
 ## Development
