@@ -256,9 +256,11 @@ KAOS agents are powered by [**PAIS**](https://github.com/axsaucedo/pydantic-ai-s
 
 ## Development
 
+Run each command from the root of the repository:
+
 ```bash
 # Python tests
-cd python && uv sync && uv run pytest tests/ -v
+cd pydantic-ai-server && uv sync --extra dev && uv run pytest tests/ -v
 
 # Go tests  
 cd operator && make test
