@@ -162,15 +162,41 @@ curl http://localhost:8000/v1/chat/completions \
 
 #### Multi-Agent Systems
 
-KAOS supports hierarchical multi-agent systems where a coordinator delegates tasks to specialist agents:
+KAOS supports hierarchical multi-agent systems where a coordinator delegates tasks to specialist agents. This example uses the `ollama` ModelAPI from the first one:
 
 ```yaml
+# multi-agent.yaml
+apiVersion: kaos.tools/v1alpha1
+kind: Agent
+metadata:
+  name: researcher
+spec:
+  modelAPI: ollama
+  model: "smollm2:135m"
+  config:
+    description: "Specialist for research"
+    instructions: "Research the topic and answer with the facts."
+
+---
+apiVersion: kaos.tools/v1alpha1
+kind: Agent
+metadata:
+  name: analyst
+spec:
+  modelAPI: ollama
+  model: "smollm2:135m"
+  config:
+    description: "Specialist for calculations"
+    instructions: "Do the calculation and answer with the result."
+
+---
 apiVersion: kaos.tools/v1alpha1
 kind: Agent
 metadata:
   name: coordinator
 spec:
   modelAPI: ollama
+  model: "smollm2:135m"
   config:
     description: "Coordinator that delegates to specialists"
     instructions: "Delegate research to researcher, calculations to analyst."
@@ -178,6 +204,10 @@ spec:
     access:
       - researcher
       - analyst
+```
+
+```bash
+kubectl apply -f multi-agent.yaml
 ```
 
 See [`operator/config/samples/`](operator/config/samples/) for complete multi-agent examples.
