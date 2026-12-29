@@ -363,6 +363,10 @@ func (r *MemoryStoreReconciler) constructDeployment(store *kaosv1alpha1.MemorySt
 			},
 		},
 	}
+	if store.Spec.Storage.Type == kaosv1alpha1.MemoryStorageLocal {
+		// The embedded stores allow 1 writer, so the old pod has to stop first.
+		deployment.Spec.Strategy.Type = appsv1.RecreateDeploymentStrategyType
+	}
 	return deployment, nil
 }
 
