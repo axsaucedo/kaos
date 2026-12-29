@@ -95,3 +95,31 @@ def test_access_control_off_scales_pdp_to_zero():
     assert run.call_args_list[0].args[0] == [
         "kubectl", "scale", "deployment/kaos-pdp", "-n", "kaos-system", "--replicas=0"
     ]
+
+
+def _kubectl_and_helm(monkeypatch, *, helm=None, kubectl=None):
+    """Replace both programs and return the kubectl calls."""
+    calls = []
+    ok = SimpleNamespace(returncode=0, stdout="crds", stderr="")
+
+    def run_kubectl(args, check=True, **kwargs):
+        calls.append(args)
+        return (kubectl or (lambda _: ok))(args)
+
+    monkeypatch.setattr("kaos_cli.install.check_helm_installed", lambda: True)
+    monkeypatch.setattr("kaos_cli.install._run_kubectl", run_kubectl)
+    monkeypatch.setattr(
+        "kaos_cli.install.run_helm_command",
+        lambda args, check=True: (helm or (lambda _: ok))(args),
+    )
+    return calls
+
+
+def test_install_keeps_the_gateway_crds_of_others_when_the_apply_fails(monkeypatch):
+    from kaos_cli.install import _install_gateway_api
+
+    failed = SimpleNamespace(returncode=1, stdout="", stderr="connection reset")
+    calls = _kubectl_and_helm(monkeypatch, kubectl=lambda _: failed)
+
+    assert _install_gateway_api() is False
+    assert [args for args in calls if args[0] == "delete"] == []
