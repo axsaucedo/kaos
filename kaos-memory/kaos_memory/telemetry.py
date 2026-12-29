@@ -110,7 +110,11 @@ def _setup_log_export(resource: Any) -> None:
         from opentelemetry import _logs as otel_logs
         from opentelemetry.exporter.otlp.proto.grpc._log_exporter import OTLPLogExporter
         from opentelemetry.instrumentation.logging import LoggingInstrumentor
-        from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
+
+        # LoggingHandler lives in instrumentation-logging; opentelemetry-sdk >= 1.46
+        # no longer re-exports it from opentelemetry.sdk._logs.
+        from opentelemetry.instrumentation.logging.handler import LoggingHandler
+        from opentelemetry.sdk._logs import LoggerProvider
         from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
     except ImportError:
         logger.warning("OTLP log export deps unavailable; skipping log correlation")
