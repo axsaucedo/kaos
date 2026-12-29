@@ -73,9 +73,9 @@ jobs:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
-  # Package Helm chart
+  # Package Helm chart, once every image it names is in the registry
   build-helm:
-    needs: validate
+    needs: [validate, build-images]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -91,6 +91,7 @@ jobs:
           VERSION=${{ needs.validate.outputs.version }}
 
           operator/hack/set-chart-version.sh "$VERSION"
+          operator/chart/tests/check_images.sh "$VERSION" --published
 
           mkdir -p ./charts
           helm package operator/chart \
@@ -167,7 +168,7 @@ jobs:
 
   # Build and deploy versioned documentation using reusable workflow
   publish-docs:
-    needs: validate
+    needs: [validate, build-helm]
     uses: ./.github/workflows/reusable-docs.yaml
     with:
       version: ${{ needs.validate.outputs.version }}
