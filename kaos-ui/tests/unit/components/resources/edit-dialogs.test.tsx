@@ -82,6 +82,19 @@ describe('saving an edit form without a change', () => {
     expect(await saved(<AgentEditDialog agent={agent} open onClose={() => {}} />)).toEqual(agent);
   });
 
+  it('keeps an agent reachable that names no network settings', async () => {
+    const agent = {
+      apiVersion: 'kaos.tools/v1alpha1',
+      kind: 'Agent',
+      metadata,
+      spec: { modelAPI: 'api', model: 'mock' },
+    } as unknown as Agent;
+
+    const { spec } = await saved(<AgentEditDialog agent={agent} open onClose={() => {}} />);
+    expect(spec.agentNetwork.expose).toBe(true);
+    expect(spec.waitForDependencies).toBe(true);
+  });
+
   it('keeps every field of an MCP server', async () => {
     const mcpServer = {
       apiVersion: 'kaos.tools/v1alpha1',
