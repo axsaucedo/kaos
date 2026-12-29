@@ -123,3 +123,16 @@ def test_install_keeps_the_gateway_crds_of_others_when_the_apply_fails(monkeypat
 
     assert _install_gateway_api() is False
     assert [args for args in calls if args[0] == "delete"] == []
+
+
+def test_uninstall_deletes_nothing_when_the_release_is_not_there(monkeypatch):
+    missing = SimpleNamespace(
+        returncode=1, stdout="", stderr="Error: release: not found"
+    )
+    calls = _kubectl_and_helm(monkeypatch, helm=lambda _: missing)
+
+    result = runner.invoke(app, ["system", "uninstall", "-n", "kaos-sytem"])
+
+    assert result.exit_code == 1
+    assert "not found in namespace 'kaos-sytem'" in result.output
+    assert calls == []
