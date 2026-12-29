@@ -2,6 +2,7 @@
 // This passes the requests of other pods on to it, with that Host.
 import http from "node:http";
 import net from "node:net";
+import { pipeline } from "node:stream";
 
 const upstream = { host: "127.0.0.1", port: 8001 };
 
@@ -11,7 +12,8 @@ const server = http.createServer((req, res) => {
     { ...upstream, method: req.method, path: req.url, headers },
     (reply) => {
       res.writeHead(reply.statusCode, reply.headers);
-      reply.pipe(res);
+      res.flushHeaders(); // an event stream may send its first event much later
+      pipeline(reply, res, () => {}); // passes a broken reply on as broken
     },
   );
   forwarded.on("error", () => (res.headersSent ? res.destroy() : res.writeHead(502).end()));
