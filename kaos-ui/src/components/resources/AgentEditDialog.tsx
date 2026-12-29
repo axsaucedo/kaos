@@ -37,6 +37,8 @@ import {
   EnvVarEntry, 
   envVarEntriesToK8sEnvVars,
   k8sEnvVarsToEntries,
+  numberOrUndefined,
+  withEnv,
 } from './shared/EnvVarEditorWithSecrets';
 import type { Agent } from '@/types/kubernetes';
 
@@ -169,11 +171,12 @@ export function AgentEditDialog({ agent, open, onClose }: AgentEditDialogProps) 
       const labels = arrayToRecord(data.labels);
       const annotations = arrayToRecord(data.annotations);
       const k8sEnvVars = envVarEntriesToK8sEnvVars(envVars);
+      const gatewayRetries = numberOrUndefined(data.gatewayRetries);
       
       // Build memory config
       const memoryConfig = {
+        ...agent.spec.config?.memory,
         enabled: data.memoryEnabled,
-        type: 'local' as const,
         contextLimit: data.memoryContextLimit || undefined,
         maxSessions: data.memoryMaxSessions || undefined,
         maxSessionEvents: data.memoryMaxSessionEvents || undefined,
@@ -183,19 +186,18 @@ export function AgentEditDialog({ agent, open, onClose }: AgentEditDialogProps) 
       const autonomousConfig = data.autonomousGoal
         ? {
             goal: data.autonomousGoal,
-            intervalSeconds: data.autonomousIntervalSeconds || undefined,
-            maxIterRuntimeSeconds: data.autonomousMaxIterRuntimeSeconds || undefined,
+            intervalSeconds: numberOrUndefined(data.autonomousIntervalSeconds),
+            maxIterRuntimeSeconds: numberOrUndefined(data.autonomousMaxIterRuntimeSeconds),
           }
         : undefined;
 
       // Build task config if any budget is set
-      const taskConfig = data.taskMaxIterations || data.taskMaxRuntimeSeconds || data.taskMaxToolCalls
-        ? {
-            maxIterations: data.taskMaxIterations || undefined,
-            maxRuntimeSeconds: data.taskMaxRuntimeSeconds || undefined,
-            maxToolCalls: data.taskMaxToolCalls || undefined,
-          }
-        : undefined;
+      const budgets = {
+        maxIterations: numberOrUndefined(data.taskMaxIterations),
+        maxRuntimeSeconds: numberOrUndefined(data.taskMaxRuntimeSeconds),
+        maxToolCalls: numberOrUndefined(data.taskMaxToolCalls),
+      };
+      const taskConfig = Object.values(budgets).some((budget) => budget !== undefined) ? budgets : undefined;
       
       const updatedAgent: Agent = {
         ...agent,
@@ -205,6 +207,7 @@ export function AgentEditDialog({ agent, open, onClose }: AgentEditDialogProps) 
           annotations: Object.keys(annotations).length > 0 ? annotations : undefined,
         },
         spec: {
+          ...agent.spec,
           modelAPI: data.modelAPI,
           model: data.model,
           mcpServers: data.mcpServers.length > 0 ? data.mcpServers : undefined,
@@ -212,14 +215,16 @@ export function AgentEditDialog({ agent, open, onClose }: AgentEditDialogProps) 
             expose: data.networkExpose,
             access: data.networkAccess.length > 0 ? data.networkAccess : undefined,
           },
-          waitForDependencies: data.waitForDependencies || undefined,
-          gatewayRoute: (data.gatewayTimeout || data.gatewayRetries)
+          waitForDependencies: data.waitForDependencies,
+          gatewayRoute: (data.gatewayTimeout || gatewayRetries !== undefined)
             ? {
                 timeout: data.gatewayTimeout || undefined,
-                retries: data.gatewayRetries || undefined,
+                retries: gatewayRetries,
               }
             : undefined,
           config: {
+            ...agent.spec.config,
+            env: undefined, // moved to container.env
             description: data.description || undefined,
             instructions: data.instructions || undefined,
             reasoningLoopMaxSteps: data.reasoningLoopMaxSteps || undefined,
@@ -228,7 +233,7 @@ export function AgentEditDialog({ agent, open, onClose }: AgentEditDialogProps) 
             autonomous: autonomousConfig,
             taskConfig: taskConfig,
           },
-          container: k8sEnvVars.length > 0 ? { env: k8sEnvVars } : undefined,
+          container: withEnv(agent.spec.container, k8sEnvVars),
         },
       };
 

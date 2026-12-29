@@ -26,6 +26,8 @@ export interface EnvVarEntry {
   valueType: 'plain' | 'secret';
   secretName?: string;
   secretKey?: string;
+  // A source that the editor can't show, such as a ConfigMap
+  valueFrom?: EnvVar['valueFrom'];
 }
 
 interface EnvVarEditorWithSecretsProps {
@@ -249,12 +251,28 @@ export function envVarEntriesToK8sEnvVars(entries: EnvVarEntry[]): EnvVar[] {
           },
         };
       }
+      if (e.valueType === 'plain' && e.valueFrom && !e.value) {
+        return { name: e.name, valueFrom: e.valueFrom };
+      }
       return {
         name: e.name,
         value: e.value,
       };
     });
 }
+
+/** Replace the env of a container override and keep its other fields. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function withEnv<T extends { env?: EnvVar[] }>(container: T | undefined, env: EnvVar[]): T | undefined {
+  const merged = { ...container, env } as T;
+  if (env.length === 0) delete merged.env;
+  return Object.keys(merged).length > 0 ? merged : undefined;
+}
+
+/** The number of a form field, where 0 counts and an empty field doesn't. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const numberOrUndefined = (value: number | undefined) =>
+  Number.isFinite(value) ? value : undefined;
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function k8sEnvVarsToEntries(envVars?: EnvVar[]): EnvVarEntry[] {
@@ -273,6 +291,7 @@ export function k8sEnvVarsToEntries(envVars?: EnvVar[]): EnvVarEntry[] {
       name: e.name,
       value: e.value || '',
       valueType: 'plain' as const,
+      valueFrom: e.valueFrom,
     };
   });
 }
