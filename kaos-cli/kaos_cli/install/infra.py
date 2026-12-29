@@ -40,35 +40,15 @@ def _install_gateway_api(enable_backend: bool = False) -> bool:
         if result.returncode == 0:
             crd_pre_applied = True
         else:
-            # Stale CRDs with incompatible storedVersions — delete and let helm recreate
-            typer.echo("  Cleaning up stale Gateway API CRDs...")
-            _root()._run_kubectl(
-                [
-                    "delete",
-                    "crd",
-                    "--ignore-not-found",
-                    "-l",
-                    "gateway.networking.k8s.io/policy",
-                ],
-                check=False,
+            typer.echo(
+                f"Error applying the Gateway API CRDs: {result.stderr}", err=True
             )
-            _root()._run_kubectl(
-                [
-                    "delete",
-                    "crd",
-                    "--ignore-not-found",
-                    "gatewayclasses.gateway.networking.k8s.io",
-                    "gateways.gateway.networking.k8s.io",
-                    "httproutes.gateway.networking.k8s.io",
-                    "grpcroutes.gateway.networking.k8s.io",
-                    "referencegrants.gateway.networking.k8s.io",
-                    "tcproutes.gateway.networking.k8s.io",
-                    "tlsroutes.gateway.networking.k8s.io",
-                    "udproutes.gateway.networking.k8s.io",
-                    "backendtlspolicies.gateway.networking.k8s.io",
-                ],
-                check=False,
+            typer.echo(
+                "If CRDs of an older version are in the way, delete them by hand. "
+                "That deletes every Gateway and HTTPRoute in the cluster.",
+                err=True,
             )
+            return False
 
     helm_args = [
         "upgrade",
