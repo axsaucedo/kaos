@@ -30,6 +30,13 @@ if ! kind get clusters 2>/dev/null | grep -q "^${KIND_CLUSTER_NAME}$"; then
 fi
 echo "✓ KIND cluster '${KIND_CLUSTER_NAME}' exists"
 
+# The cleanup at the end uninstalls KAOS from the cluster that kubectl points at
+if [ "$(kubectl config current-context)" != "kind-${KIND_CLUSTER_NAME}" ]; then
+    echo "ERROR: kubectl isn't on kind-${KIND_CLUSTER_NAME}."
+    echo "Run: kubectl config use-context kind-${KIND_CLUSTER_NAME}"
+    exit 1
+fi
+
 # Check Helm values file exists (created by kind-e2e-install-kaos)
 if [ ! -f "${HELM_VALUES_FILE}" ]; then
     echo "ERROR: Helm values file not found: ${HELM_VALUES_FILE}"

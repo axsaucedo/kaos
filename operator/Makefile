@@ -10,6 +10,7 @@ HELMIFY ?= $(shell which helmify || echo "$(HOME)/go/bin/helmify")
 
 # KIND cluster configuration
 KIND_CLUSTER_NAME ?= kaos-e2e
+E2E_CONTEXT ?= kind-$(KIND_CLUSTER_NAME)
 
 help:
 	@echo "Operator build targets:"
@@ -156,10 +157,12 @@ e2e-test-seq:
 
 # Clean up E2E test resources
 e2e-clean:
+	@test "$$(kubectl config current-context)" = "$(E2E_CONTEXT)" || \
+		{ echo "ERROR: kubectl isn't on $(E2E_CONTEXT), nothing was deleted. For another test cluster set E2E_CONTEXT."; exit 1; }
 	@echo "Cleaning up E2E test resources..."
 	-kaos system uninstall --yes --gateway-enabled --metallb-enabled 2>/dev/null || helm uninstall kaos -n kaos-system 2>/dev/null || true
 	-kubectl delete namespace kaos-system --wait=false 2>/dev/null || true
-	-kubectl get ns -o name | grep e2e | xargs -I{} kubectl delete {} --wait=false 2>/dev/null || true
+	-kubectl get ns -o name | grep -E "e2e-(gw[0-9]+|main)" | xargs -I{} kubectl delete {} --wait=false 2>/dev/null || true
 	@sleep 3
 
 # --- Agent-auth E2E (identity broker + operator identity projection) ---------
