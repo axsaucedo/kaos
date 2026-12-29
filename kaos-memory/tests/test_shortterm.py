@@ -1,7 +1,9 @@
 """Unit tests for the short-term store (token budget + rolling summary)."""
 
 import os
+import sys
 import uuid
+from types import SimpleNamespace
 
 import pytest
 
@@ -372,3 +374,64 @@ def test_postgres_budget_overflow_summarizes(pgvector_dsn):
     assert active
     store.clear(scope)
     store.close()
+
+
+class _FakePostgresConnection:
+    """A server connection that refuses work after an error until it is rolled back."""
+
+    def __init__(self):
+        self.closed = False
+        self.aborted = False
+        self.statements = []
+
+    def cursor(self):
+        return self
+
+    def execute(self, sql, params=()):
+        if self.closed:
+            raise RuntimeError("the connection is closed")
+        if self.aborted:
+            raise RuntimeError("current transaction is aborted")
+        if sql == "BROKEN":
+            self.aborted = True
+            raise RuntimeError("syntax error")
+        self.statements.append(sql)
+        return self
+
+    def fetchone(self):
+        return (1,)
+
+    def commit(self):
+        pass
+
+    def rollback(self):
+        self.aborted = False
+
+
+@pytest.fixture
+def fake_postgres(monkeypatch):
+    connections = []
+
+    def connect(dsn):
+        connections.append(_FakePostgresConnection())
+        return connections[-1]
+
+    monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(connect=connect))
+    return connections
+
+
+def test_postgres_store_works_again_after_the_server_restarted(fake_postgres):
+    store = ShortTermStore("external", "postgresql://x")
+    fake_postgres[0].closed = True
+
+    store.ping()
+
+    assert len(fake_postgres) == 2
+
+
+def test_postgres_store_works_again_after_a_failed_statement(fake_postgres):
+    store = ShortTermStore("external", "postgresql://x")
+    with pytest.raises(RuntimeError, match="syntax error"):
+        store.db.execute("BROKEN")
+
+    store.ping()
