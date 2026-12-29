@@ -10,8 +10,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Install pctx globally
-RUN npm install -g @portofcontext/pctx
+# Pinned: since 0.7.3 pctx refuses every request whose Host isn't localhost, with no
+# option to change it, so other pods can't reach it. 1.0.0 also renames `pctx mcp`.
+RUN npm install -g @portofcontext/pctx@0.7.2
 
 # Copy entrypoint script
 COPY entrypoint.sh /app/entrypoint.sh
