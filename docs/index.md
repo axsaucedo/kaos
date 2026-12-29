@@ -35,7 +35,7 @@ features:
   - icon: 🔗
     title: Multi-Agent Networks
     details: Build hierarchical agent systems with automatic delegation
-    link: /tutorials/multi-agent
+    link: /examples/multi-agent-telemetry
   - icon: 📡
     title: OpenAI-Compatible
     details: All agents expose /v1/chat/completions endpoints

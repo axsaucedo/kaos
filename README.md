@@ -86,7 +86,7 @@ You can also open the UI with telemetry enabled:
 kaos ui --monitoring-enabled
 ```
 
-Make sure you [enable observability](https://axsaucedo.github.io/kaos/v0.1.4/operator/telemetry.html#using-with-signoz).
+Make sure you [enable observability](https://axsaucedo.github.io/kaos/latest/operator/telemetry#using-with-signoz).
 
 
 <img src="docs/public/demo-monitoring.gif">
@@ -252,7 +252,7 @@ KAOS agents are powered by [**PAIS**](https://github.com/axsaucedo/pydantic-ai-s
 |  CLI Guide | [CLI Commands](https://axsaucedo.github.io/kaos/cli/commands) |
 |  Web UI | [UI Features](https://axsaucedo.github.io/kaos/ui/features) |
 |  Agent CRD | [Agent Reference](https://axsaucedo.github.io/kaos/operator/agent-crd) |
-|  Multi-Agent | [Multi-Agent Tutorial](https://axsaucedo.github.io/kaos/tutorials/multi-agent) |
+|  Multi-Agent | [Multi-Agent Example](https://axsaucedo.github.io/kaos/latest/examples/multi-agent-telemetry) |
 
 ## Development
 
