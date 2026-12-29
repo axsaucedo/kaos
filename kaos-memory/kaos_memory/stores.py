@@ -412,6 +412,8 @@ class ShortTermStore:
                 return
             turns = [(role, content) for _, role, content in pending]
             new_summary = self.summarizer(self._load_summary(key), turns)
+            if not (new_summary or "").strip():
+                raise ValueError("the summarizer returned an empty summary")
             next_version = self._next_summary_version(key)
             self.db.execute(
                 "INSERT INTO medium_term_memory_summaries "
