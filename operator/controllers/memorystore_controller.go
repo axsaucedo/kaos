@@ -197,7 +197,8 @@ func (r *MemoryStoreReconciler) holdPending(ctx context.Context, store *kaosv1al
 	return nil
 }
 
-// reconcilePVC ensures the local-mode PersistentVolumeClaim exists.
+// reconcilePVC ensures the local-mode PersistentVolumeClaim exists. The claim has no
+// owner, so the memories stay when the store is deleted.
 func (r *MemoryStoreReconciler) reconcilePVC(ctx context.Context, store *kaosv1alpha1.MemoryStore) error {
 	log := log.FromContext(ctx)
 	pvcName := memoryStorePVCName(store.Name)
@@ -205,8 +206,14 @@ func (r *MemoryStoreReconciler) reconcilePVC(ctx context.Context, store *kaosv1a
 	pvc := &corev1.PersistentVolumeClaim{}
 	err := r.Get(ctx, types.NamespacedName{Name: pvcName, Namespace: store.Namespace}, pvc)
 	if err == nil {
-		// PVCs are immutable in the fields we manage; leave existing claims untouched.
-		return nil
+		// PVCs are immutable in the fields we manage; only the owner of earlier versions goes.
+		if !metav1.IsControlledBy(pvc, store) {
+			return nil
+		}
+		if err := controllerutil.RemoveControllerReference(store, pvc, r.Scheme); err != nil {
+			return err
+		}
+		return r.Update(ctx, pvc)
 	}
 	if !apierrors.IsNotFound(err) {
 		return err
@@ -233,9 +240,6 @@ func (r *MemoryStoreReconciler) reconcilePVC(ctx context.Context, store *kaosv1a
 				Requests: corev1.ResourceList{corev1.ResourceStorage: quantity},
 			},
 		},
-	}
-	if err := controllerutil.SetControllerReference(store, pvc, r.Scheme); err != nil {
-		return err
 	}
 	log.Info("Creating PersistentVolumeClaim", "name", pvcName)
 	return r.Create(ctx, pvc)
@@ -650,7 +654,6 @@ func (r *MemoryStoreReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		For(&kaosv1alpha1.MemoryStore{}).
 		Owns(&appsv1.Deployment{}).
 		Owns(&corev1.Service{}).
-		Owns(&corev1.PersistentVolumeClaim{}).
 		Owns(&policyv1.PodDisruptionBudget{}).
 		Complete(r)
 }

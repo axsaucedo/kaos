@@ -100,6 +100,8 @@ spec:
         size: "5Gi"
 ```
 
+The claim `memorystore-<name>-data` stays when you delete the `MemoryStore`, and a new store of the same name uses it again. To erase the memories too, delete the claim: `kubectl delete pvc memorystore-<name>-data`.
+
 ### External
 
 External mode connects the memory service to a managed pgvector database via a DSN stored in a Kubernetes Secret. Because the service is stateless over the shared database, this mode runs multiple replicas and is the production path.
