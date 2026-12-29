@@ -97,10 +97,13 @@ gh run view <RUN_ID> --json jobs --jq '.jobs[] | "\(.name): \(.status) \(.conclu
 Check EVERY artifact. Report status for each.
 
 ```bash
-# Docker images (3 images)
+# Docker images (6 images)
 docker pull axsauze/kaos-operator:$VERSION_NUM
 docker pull axsauze/kaos-agent:$VERSION_NUM
 docker pull axsauze/kaos-mcp-python-string:$VERSION_NUM
+docker pull axsauze/kaos-mcp-pctx-codemode:$VERSION_NUM
+docker pull axsauze/kaos-mcp-fastmcp-codemode:$VERSION_NUM
+docker pull axsauze/kaos-memory-service:$VERSION_NUM
 
 # PyPI packages
 pip install kaos-cli==$VERSION_NUM
