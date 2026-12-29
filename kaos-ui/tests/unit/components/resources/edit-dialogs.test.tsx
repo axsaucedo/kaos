@@ -137,4 +137,20 @@ describe('an edit form of an agent', () => {
     expect(config).not.toHaveProperty('description');
     expect(config).not.toHaveProperty('autonomous');
   });
+
+  it('keeps typed words when the page refreshes, and the version that they were typed on', async () => {
+    const { rerender } = render(dialog(agent, false));
+    rerender(dialog(agent));
+    fireEvent.change(description(), { target: { value: 'typed' } });
+
+    const refreshed = { ...agent, metadata: { ...metadata, resourceVersion: '8' } };
+    rerender(dialog(refreshed));
+
+    expect(description()).toHaveValue('typed');
+    expect((await save()).metadata.resourceVersion).toBe('7');
+
+    rerender(dialog(refreshed, false));
+    rerender(dialog(refreshed));
+    expect(description()).toHaveValue('old');
+  });
 });
