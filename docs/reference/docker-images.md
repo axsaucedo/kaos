@@ -7,7 +7,11 @@ Official Docker images for KAOS are published to Docker Hub.
 | Image | Description | Source |
 |-------|-------------|--------|
 | `axsauze/kaos-operator:latest` | Kubernetes operator controller | `operator/Dockerfile` |
-| `axsauze/kaos-agent:latest` | Agent runtime and MCP server | `python/Dockerfile` |
+| `axsauze/kaos-agent:latest` | Agent runtime | `pydantic-ai-server/Dockerfile` |
+| `axsauze/kaos-memory-service:latest` | Memory service behind a MemoryStore | `kaos-memory/Dockerfile` |
+| `axsauze/kaos-mcp-python-string:latest` | MCP runtime `python-string` | `mcp-servers/python-string/Dockerfile` |
+| `axsauze/kaos-mcp-pctx-codemode:latest` | MCP runtime `pctx-codemode` | `mcp-servers/pctx-codemode/Dockerfile` |
+| `axsauze/kaos-mcp-fastmcp-codemode:latest` | MCP runtime `fastmcp-codemode` | `mcp-servers/fastmcp-codemode/Dockerfile` |
 
 ## Pulling Images
 
@@ -35,7 +39,6 @@ controllerManager:
 
 defaultImages:
   agentRuntime: "axsauze/kaos-agent:latest"
-  mcpServer: "axsauze/kaos-agent:latest"
   litellm: "ghcr.io/berriai/litellm:main-latest"
   ollama: "ollama/ollama:latest"
 ```

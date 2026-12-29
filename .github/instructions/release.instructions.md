@@ -30,6 +30,9 @@ git tag v0.0.X && git push origin v0.0.X
 | Docker: `axsauze/kaos-operator` | Docker Hub | `build-images` |
 | Docker: `axsauze/kaos-agent` | Docker Hub | `build-images` |
 | Docker: `axsauze/kaos-mcp-python-string` | Docker Hub | `build-images` |
+| Docker: `axsauze/kaos-mcp-pctx-codemode` | Docker Hub | `build-images` |
+| Docker: `axsauze/kaos-mcp-fastmcp-codemode` | Docker Hub | `build-images` |
+| Docker: `axsauze/kaos-memory-service` | Docker Hub | `build-images` |
 | Helm chart: `kaos-operator` | GitHub Release + gh-pages `/charts/` | `build-helm` + `publish-docs` |
 | PyPI: `kaos-cli` | pypi.org | `publish-python` |
 | PyPI: `pydantic-ai-server` | pypi.org | `publish-pydantic-ai-server` |
@@ -47,11 +50,11 @@ Triggered by tags matching `v[0-9]+.[0-9]+.[0-9]+` (excluding `v0.0.*`).
 ```
 validate
   ├── tests (unit + E2E)
-  │     ├── build-images (3 images × 2 arch)
+  │     ├── build-images (6 images × 2 arch)
+  │     │     └── build-helm (chart with the release version, stops at a missing image)
+  │     │           └── publish-docs (VitePress + public chart → gh-pages)
   │     ├── publish-python (kaos-cli → PyPI)
   │     └── publish-pydantic-ai-server (pais → PyPI)
-  ├── build-helm (Helm chart package, updates image tags to release version)
-  ├── publish-docs (VitePress → gh-pages)
   └── deploy-ui (kaos-ui → kaos-ui gh-pages)
 create-release (needs: validate, build-images, build-helm)
   ├── release-standalone-repos (tags on standalone repos)
@@ -61,7 +64,8 @@ create-release (needs: validate, build-images, build-helm)
 ### Version Handling
 - The workflow reads version **from the git tag**, NOT from VERSION file
 - `sed` commands in publish jobs update pyproject.toml at build time (not committed)
-- `build-helm` job updates `values.yaml` image tags to release version before packaging
+- `operator/hack/set-chart-version.sh` writes the version of every KAOS image into `values.yaml`, for `build-helm`, `publish-docs` and `bump-version`
+- `build-helm` stops if an image that the chart names isn't on Docker Hub (`operator/chart/tests/check_images.sh`), and `publish-docs` waits for it. `go-tests.yaml` runs the same comparison without the registry on pull requests
 - VERSION file is only updated by the `bump-version` job's PR after release
 - Jumping versions (e.g., 0.2.8-dev → v0.3.0) is safe — tag determines version
 
@@ -153,6 +157,9 @@ curl -sI https://axsaucedo.github.io/kaos-ui/v0.X.Y/
 docker pull axsauze/kaos-operator:0.X.Y
 docker pull axsauze/kaos-agent:0.X.Y
 docker pull axsauze/kaos-mcp-python-string:0.X.Y
+docker pull axsauze/kaos-mcp-pctx-codemode:0.X.Y
+docker pull axsauze/kaos-mcp-fastmcp-codemode:0.X.Y
+docker pull axsauze/kaos-memory-service:0.X.Y
 helm repo update kaos && helm search repo kaos/kaos-operator --versions | head -5
 
 # 6. Merge version bump PR (auto-created by pipeline)
@@ -205,7 +212,7 @@ kubectl delete namespace release-test
 
 ### Full Validation Checklist
 - [ ] All CI jobs passed (28 expected)
-- [ ] Docker images: 3 images pullable at version tag
+- [ ] Docker images: 6 images pullable at version tag
 - [ ] PyPI: kaos-cli and pydantic-ai-server installable at version
 - [ ] Docs: version page, /latest/, /dev/ all working
 - [ ] UI: version page and /latest/ working

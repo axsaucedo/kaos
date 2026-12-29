@@ -31,7 +31,6 @@ kubernetesClusterDomain: cluster.local
 # Default images for agent runtime and MCP servers
 defaultImages:
   agentRuntime: axsauze/kaos-agent:0.8.12-dev
-  mcpServer: axsauze/kaos-mcp-server:0.8.12-dev
   mcpPythonString: axsauze/kaos-mcp-python-string:0.8.12-dev
   mcpPctxCodemode: axsauze/kaos-mcp-pctx-codemode:0.8.12-dev
   mcpFastmcpCodemode: axsauze/kaos-mcp-fastmcp-codemode:0.8.12-dev
@@ -43,7 +42,7 @@ defaultImages:
   mcpSlack: zencoderai/slack-mcp:latest
   litellm: ghcr.io/berriai/litellm:main-stable
   ollama: ollama/ollama:latest
-  memoryService: axsauze/kaos-memory-service:0.4.8-dev
+  memoryService: axsauze/kaos-memory-service:0.8.12-dev
 
 # MCP Runtime registry configuration
 mcpRuntimes:
