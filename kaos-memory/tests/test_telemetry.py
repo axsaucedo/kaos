@@ -8,6 +8,9 @@ tracer provider by patching the exporter/provider seams.
 """
 
 import logging
+import os
+import subprocess
+import sys
 
 import kaos_memory.telemetry as telemetry
 
@@ -104,3 +107,29 @@ def test_httpx_instrumentation_is_opt_in(monkeypatch):
     monkeypatch.setenv("OTEL_INCLUDE_HTTP_CLIENT", "true")
     telemetry._setup_httpx_instrumentation()
     assert calls["instrumented"] == 1
+
+
+def test_logs_are_exported_once():
+    """Newer LoggingInstrumentor versions add a root handler of their own."""
+    script = """
+import logging
+import opentelemetry.sdk._logs.export as export
+from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
+from opentelemetry.sdk.resources import Resource
+import kaos_memory.telemetry as telemetry
+
+exporter = InMemoryLogRecordExporter()
+export.BatchLogRecordProcessor = lambda _: SimpleLogRecordProcessor(exporter)
+telemetry._setup_log_export(Resource.create({}))
+logging.getLogger("probe").warning("hello")
+bodies = [log.log_record.body for log in exporter.get_finished_logs()]
+print("exported", bodies.count("hello"), flush=True)
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        env={**os.environ, "OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:1"},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert "exported 1" in result.stdout, result.stdout + result.stderr
