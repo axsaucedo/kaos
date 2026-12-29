@@ -370,7 +370,6 @@ controllerManager:
     imagePullPolicy: Always
 defaultImages:
   agentRuntime: my-registry/kaos-agent:v1.0.0
-  mcpServer: my-registry/kaos-mcp-server:v1.0.0
 EOF
 
 # Run tests with custom values

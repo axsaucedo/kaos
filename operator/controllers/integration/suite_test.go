@@ -100,7 +100,6 @@ runtimes:
 
 	// Set required environment variables for controller operation
 	os.Setenv("DEFAULT_AGENT_IMAGE", "axsauze/kaos-agent:test")
-	os.Setenv("DEFAULT_MCP_SERVER_IMAGE", "axsauze/kaos-mcp-server:test")
 	os.Setenv("DEFAULT_LITELLM_IMAGE", "ghcr.io/berriai/litellm:test")
 	os.Setenv("DEFAULT_OLLAMA_IMAGE", "ollama/ollama:latest")
 	os.Setenv("DEFAULT_MEMORY_SERVICE_IMAGE", "axsauze/kaos-memory-service:test")

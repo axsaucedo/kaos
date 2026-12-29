@@ -35,7 +35,6 @@ controllerManager:
 
 defaultImages:
   agentRuntime: "axsauze/kaos-agent:latest"
-  mcpServer: "axsauze/kaos-agent:latest"
   litellm: "ghcr.io/berriai/litellm:main-latest"
   ollama: "ollama/ollama:latest"
 ```

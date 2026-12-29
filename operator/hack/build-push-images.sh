@@ -55,9 +55,6 @@ docker build -t "${REGISTRY}/kaos-agent:${AGENT_TAG}" \
     --build-context kaos-memory="${PROJECT_ROOT}/kaos-memory" \
     "${PROJECT_ROOT}/pydantic-ai-server/"
 
-# Tag same image for MCP server (they use the same base)
-docker tag "${REGISTRY}/kaos-agent:${AGENT_TAG}" "${REGISTRY}/kaos-mcp-server:${AGENT_TAG}"
-
 # Build MCP python-string image
 echo "Building MCP python-string image..."
 docker build -t "${REGISTRY}/kaos-mcp-python-string:${AGENT_TAG}" "${PROJECT_ROOT}/mcp-servers/python-string/"
@@ -84,7 +81,6 @@ echo ""
 echo "Loading images into KIND cluster '${KIND_CLUSTER_NAME}'..."
 kind load docker-image "${REGISTRY}/kaos-operator:${OPERATOR_TAG}" --name "${KIND_CLUSTER_NAME}"
 kind load docker-image "${REGISTRY}/kaos-agent:${AGENT_TAG}" --name "${KIND_CLUSTER_NAME}"
-kind load docker-image "${REGISTRY}/kaos-mcp-server:${AGENT_TAG}" --name "${KIND_CLUSTER_NAME}"
 kind load docker-image "${REGISTRY}/kaos-mcp-python-string:${AGENT_TAG}" --name "${KIND_CLUSTER_NAME}"
 kind load docker-image "${REGISTRY}/kaos-mcp-pctx-codemode:${AGENT_TAG}" --name "${KIND_CLUSTER_NAME}"
 kind load docker-image "${REGISTRY}/kaos-mcp-fastmcp-codemode:${AGENT_TAG}" --name "${KIND_CLUSTER_NAME}"

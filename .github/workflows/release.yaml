@@ -93,7 +93,6 @@ jobs:
           # Update image tags in values.yaml to match release version
           sed -i "s|^\(\s*tag:\s*\)[0-9]*\.[0-9]*\.[0-9]*[^\"]*|\1$VERSION|" operator/chart/values.yaml
           sed -i "s|axsauze/kaos-agent:[0-9]*\.[0-9]*\.[0-9]*[^\"]*|axsauze/kaos-agent:$VERSION|g" operator/chart/values.yaml
-          sed -i "s|axsauze/kaos-mcp-server:[0-9]*\.[0-9]*\.[0-9]*[^\"]*|axsauze/kaos-mcp-server:$VERSION|g" operator/chart/values.yaml
           sed -i "s|axsauze/kaos-mcp-python-string:[0-9]*\.[0-9]*\.[0-9]*[^\"]*|axsauze/kaos-mcp-python-string:$VERSION|g" operator/chart/values.yaml
           sed -i "s|axsauze/kaos-mcp-pctx-codemode:[0-9]*\.[0-9]*\.[0-9]*[^\"]*|axsauze/kaos-mcp-pctx-codemode:$VERSION|g" operator/chart/values.yaml
           sed -i "s|axsauze/kaos-mcp-fastmcp-codemode:[0-9]*\.[0-9]*\.[0-9]*[^\"]*|axsauze/kaos-mcp-fastmcp-codemode:$VERSION|g" operator/chart/values.yaml
@@ -446,7 +445,6 @@ jobs:
           sed -i "s|^\(\s*tag:\s*\)[0-9]*\.[0-9]*\.[0-9]*[^\"]*|\1$NEXT_DEV|" operator/chart/values.yaml
           # Data plane images use full image:tag format
           sed -i "s|axsauze/kaos-agent:[0-9]*\.[0-9]*\.[0-9]*[^\"]*|axsauze/kaos-agent:$NEXT_DEV|g" operator/chart/values.yaml
-          sed -i "s|axsauze/kaos-mcp-server:[0-9]*\.[0-9]*\.[0-9]*[^\"]*|axsauze/kaos-mcp-server:$NEXT_DEV|g" operator/chart/values.yaml
           sed -i "s|axsauze/kaos-mcp-python-string:[0-9]*\.[0-9]*\.[0-9]*[^\"]*|axsauze/kaos-mcp-python-string:$NEXT_DEV|g" operator/chart/values.yaml
           sed -i "s|axsauze/kaos-mcp-pctx-codemode:[0-9]*\.[0-9]*\.[0-9]*[^\"]*|axsauze/kaos-mcp-pctx-codemode:$NEXT_DEV|g" operator/chart/values.yaml
           sed -i "s|axsauze/kaos-mcp-fastmcp-codemode:[0-9]*\.[0-9]*\.[0-9]*[^\"]*|axsauze/kaos-mcp-fastmcp-codemode:$NEXT_DEV|g" operator/chart/values.yaml
@@ -457,7 +455,7 @@ jobs:
           grep "^version" kaos-cli/pyproject.toml
           grep "__version__" kaos-cli/kaos_cli/__init__.py
           grep "^version:\|^appVersion:" operator/chart/Chart.yaml
-          grep -E "tag:|kaos-(agent|mcp-server|mcp-python-string|mcp-pctx-codemode|mcp-fastmcp-codemode):" operator/chart/values.yaml
+          grep -E "tag:|kaos-(agent|mcp-python-string|mcp-pctx-codemode|mcp-fastmcp-codemode):" operator/chart/values.yaml
 
       - name: Create Pull Request
         if: steps.check-bump.outputs.skip != 'true'
