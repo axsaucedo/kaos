@@ -151,3 +151,22 @@ def test_user_forget_clears_all_attributed_tiers_and_preserves_other_users(tmp_p
     assert short_term.summary(bob)
     assert short_term.active_window(bob) == [("assistant", "bob control")]
     assert longterm.facts == [{"principal": "bob", "agent": "agent-a", "memory": "bob control"}]
+
+
+def test_agent_forget_for_one_user_keeps_the_conversations_of_other_users(tmp_path):
+    short_term = ShortTermStore("local", str(tmp_path / "w.db"), group="team-a")
+    alice = Scope(
+        level=ScopeLevel.AGENT, principal="alice", agent_client_id="agent-a", session_id="alice-1"
+    )
+    bob = alice.model_copy(update={"principal": "bob", "session_id": "bob-1"})
+    for scope in (alice, bob):
+        short_term.add(scope, [("user", f"words of {scope.principal}")])
+
+    response = _client(_RecordingLongTerm(), short_term).post(
+        "/v1/forget",
+        json={"scope": {"level": "agent", "agent_client_id": "agent-a", "principal": "alice"}},
+    )
+
+    assert response.status_code == 200
+    assert short_term.active_window(alice) == []
+    assert short_term.active_window(bob) == [("user", "words of bob")]
