@@ -170,6 +170,8 @@ class _Backend:
     def __init__(self, storage_type: str, target: str):
         self.kind = storage_type
         self._conn: Any
+        self._in_transaction = False
+        self._locked = False
         if storage_type == "local":
             self._conn = sqlite3.connect(target, check_same_thread=False)
             self.ph = "?"
@@ -205,9 +207,11 @@ class _Backend:
             return
         self.execute("SELECT pg_advisory_lock(hashtext(?)::bigint)", (key,))
         self.commit()
+        self._locked = True
         try:
             yield
         finally:
+            self._locked = False
             self.execute("SELECT pg_advisory_unlock(hashtext(?)::bigint)", (key,))
             self.commit()
 
@@ -218,20 +222,33 @@ class _Backend:
         return self._run("executemany", sql, seq_of_params)
 
     def _run(self, method: str, sql: str, params: Any) -> Any:
-        """Run a statement, and leave the connection usable for the next one if it fails."""
+        """Run a statement, and leave the connection usable for the next one if it fails.
+
+        A lost connection shows only when a statement fails. If that is the first one of its
+        transaction and no lock went with the connection, it runs again on a new one.
+        """
+        sql = sql.replace("?", self.ph) if self.ph != "?" else sql
+        repeatable = not (self._in_transaction or self._locked)
         if self.kind == "external" and self._conn.closed:
             self._conn = self._connect()
-        sql = sql.replace("?", self.ph) if self.ph != "?" else sql
         cur = self._conn.cursor()
         try:
             getattr(cur, method)(sql, params)
         except Exception:
+            self._in_transaction = False
             if self.kind != "external" or not self._conn.closed:
                 self._conn.rollback()
-            raise
+                raise
+            if not repeatable:
+                raise
+            self._conn = self._connect()
+            cur = self._conn.cursor()
+            getattr(cur, method)(sql, params)
+        self._in_transaction = True
         return cur
 
     def commit(self) -> None:
+        self._in_transaction = False
         self._conn.commit()
 
     def close(self) -> None:

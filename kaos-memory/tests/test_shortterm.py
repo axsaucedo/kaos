@@ -381,6 +381,7 @@ class _FakePostgresConnection:
 
     def __init__(self):
         self.closed = False
+        self.lost = False
         self.aborted = False
         self.statements = []
 
@@ -388,6 +389,8 @@ class _FakePostgresConnection:
         return self
 
     def execute(self, sql, params=()):
+        if self.lost:
+            self.closed = True
         if self.closed:
             raise RuntimeError("the connection is closed")
         if self.aborted:
@@ -427,6 +430,37 @@ def test_postgres_store_works_again_after_the_server_restarted(fake_postgres):
     store.ping()
 
     assert len(fake_postgres) == 2
+
+
+def test_postgres_repeats_the_statement_that_finds_the_connection_lost(fake_postgres):
+    store = ShortTermStore("external", "postgresql://x")
+    fake_postgres[0].lost = True
+
+    store.db.execute("INSERT 1")
+
+    assert fake_postgres[1].statements == ["INSERT 1"]
+
+
+def test_postgres_never_repeats_only_the_end_of_a_transaction(fake_postgres):
+    store = ShortTermStore("external", "postgresql://x")
+    store.db.execute("INSERT 1")
+    fake_postgres[0].lost = True
+
+    with pytest.raises(RuntimeError, match="closed"):
+        store.db.execute("INSERT 2")
+
+    assert len(fake_postgres) == 1
+
+
+def test_postgres_repeats_nothing_once_the_scope_lock_is_lost(fake_postgres):
+    store = ShortTermStore("external", "postgresql://x")
+
+    with pytest.raises(RuntimeError, match="closed"):
+        with store.db.scope_lock("key"):
+            fake_postgres[0].lost = True
+            store.db.execute("INSERT 1")
+
+    assert "INSERT 1" not in fake_postgres[1].statements
 
 
 def test_postgres_store_works_again_after_a_failed_statement(fake_postgres):
