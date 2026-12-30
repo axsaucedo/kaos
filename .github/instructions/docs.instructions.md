@@ -140,7 +140,7 @@ make rebuild-tags  # Shows available versions
 gh-pages branch:
 ├── index.html          # Redirect to /latest/
 ├── dev/                # Latest main branch
-├── latest/             # Symlink to newest version
+├── latest/             # Newest version, built for /kaos/latest/
 ├── v1.0.0/             # Version-specific builds
 ├── v0.9.0/
 └── charts/             # Helm chart repository
