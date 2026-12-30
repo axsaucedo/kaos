@@ -548,6 +548,10 @@ def uninstall_command(
         "Will delete every Agent, MCPServer and ModelAPI in all namespaces, "
         "and their CRDs."
     )
+    if pgvector_memory_enabled:
+        typer.echo(
+            "Will delete the development pgvector Postgres and all memories in it."
+        )
     if not yes:
         typer.confirm("Uninstall KAOS?", default=False, abort=True)
 

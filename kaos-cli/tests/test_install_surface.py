@@ -150,3 +150,13 @@ def test_uninstall_asks_before_it_deletes_the_resources_of_all_namespaces(monkey
 
     assert accepted.exit_code == 0, accepted.output
     assert ["delete", "agents"] in [args[:2] for args in calls]
+
+
+def test_uninstall_says_that_the_memories_in_postgres_go(monkeypatch):
+    _kubectl_and_helm(monkeypatch)
+
+    refused = runner.invoke(
+        app, ["system", "uninstall", "--pgvector-memory-enabled"], input="n\n"
+    )
+
+    assert "Postgres and all memories in it" in refused.output
