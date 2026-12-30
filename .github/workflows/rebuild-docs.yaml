@@ -22,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       versions: ${{ steps.versions.outputs.versions }}
+      newest: ${{ steps.versions.outputs.newest }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -40,6 +41,8 @@ jobs:
             VERSIONS=$(echo "[\"$INPUT\"]" | jq -c .)
           fi
           echo "versions=$VERSIONS" >> $GITHUB_OUTPUT
+          NEWEST=$(git tag --list "v*" --sort=-v:refname | grep -v '^v0\.0\.' | sed 's/^v//' | head -1)
+          echo "newest=$NEWEST" >> $GITHUB_OUTPUT
           echo "Versions to rebuild: $VERSIONS"
 
   rebuild-version:
@@ -53,5 +56,6 @@ jobs:
       version: ${{ matrix.version }}
       base-path: /kaos/v${{ matrix.version }}/
       deploy-path: v${{ matrix.version }}
-      update-latest: false
+      # The pages in latest load their scripts from the newest version's folder
+      update-latest: ${{ matrix.version == needs.determine-versions.outputs.newest }}
       package-helm: false
