@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from kaos_memory.app import BackgroundRunner
 from kaos_memory.config import ExternalStorage, LocalStorage, StorageConfig
 from kaos_memory.stores import LongTermStore
 from kaos_memory.stores import Scope, ScopeLevel
@@ -341,3 +342,24 @@ def test_filtered_delete_falls_back_to_get_all_and_ids(tmp_path, offline_models,
         ("delete", "m2"),
         ("get_all", {"filters": filters, "top_k": 1000}),
     ]
+
+
+def test_a_failed_model_call_is_tried_again(tmp_path, offline_models, monkeypatch):
+    calls = []
+
+    def generate_response(self, messages, **kwargs):
+        calls.append(messages)
+        if len(calls) == 1:
+            raise RuntimeError("model is down")
+        return '{"memory": [{"text": "alice likes tea"}]}'
+
+    monkeypatch.setattr("mem0.llms.openai.OpenAILLM.generate_response", generate_response)
+    store = _local_store(tmp_path, offline_models)
+    alice = Scope(level=ScopeLevel.USER, principal="alice")
+    turns = [{"role": "user", "content": "I like tea"}]
+    runner = BackgroundRunner(max_retries=1)
+
+    runner.submit(lambda: store.add(alice, turns))
+    runner.shutdown(wait=True)
+
+    assert [fact["memory"] for fact in store.get_all(alice)] == ["alice likes tea"]

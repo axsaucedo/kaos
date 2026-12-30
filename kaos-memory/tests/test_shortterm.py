@@ -1,7 +1,9 @@
 """Unit tests for the short-term store (token budget + rolling summary)."""
 
 import os
+import sys
 import uuid
+from types import SimpleNamespace
 
 import pytest
 
@@ -372,3 +374,116 @@ def test_postgres_budget_overflow_summarizes(pgvector_dsn):
     assert active
     store.clear(scope)
     store.close()
+
+
+class _FakePostgresConnection:
+    """A server connection that refuses work after an error until it is rolled back."""
+
+    def __init__(self):
+        self.closed = False
+        self.lost = False
+        self.aborted = False
+        self.statements = []
+
+    def cursor(self):
+        return self
+
+    def execute(self, sql, params=()):
+        if self.lost:
+            self.closed = True
+        if self.closed:
+            raise RuntimeError("the connection is closed")
+        if self.aborted:
+            raise RuntimeError("current transaction is aborted")
+        if sql == "BROKEN":
+            self.aborted = True
+            raise RuntimeError("syntax error")
+        self.statements.append(sql)
+        return self
+
+    def executemany(self, sql, seq_of_params):
+        return self.execute(sql)
+
+    def fetchone(self):
+        return (1,)
+
+    def fetchall(self):
+        return []
+
+    def commit(self):
+        pass
+
+    def rollback(self):
+        self.aborted = False
+
+
+@pytest.fixture
+def fake_postgres(monkeypatch):
+    connections = []
+
+    def connect(dsn):
+        connections.append(_FakePostgresConnection())
+        return connections[-1]
+
+    monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(connect=connect))
+    return connections
+
+
+def test_postgres_store_works_again_after_the_server_restarted(fake_postgres):
+    store = ShortTermStore("external", "postgresql://x")
+    fake_postgres[0].closed = True
+
+    store.ping()
+
+    assert len(fake_postgres) == 2
+
+
+def test_postgres_repeats_the_statement_that_finds_the_connection_lost(fake_postgres):
+    store = ShortTermStore("external", "postgresql://x")
+    fake_postgres[0].lost = True
+
+    store.db.execute("INSERT 1")
+
+    assert fake_postgres[1].statements == ["INSERT 1"]
+
+
+def test_postgres_keeps_the_first_turns_after_a_restart(fake_postgres):
+    store = ShortTermStore("external", "postgresql://x")
+    scope = Scope(level=ScopeLevel.SESSION, principal="alice", session_id="run-1")
+    store.add(scope, [("user", "before")])
+    store.active_window(scope)
+    fake_postgres[0].lost = True
+
+    store.add(scope, [("user", "after")])
+
+    assert any("short_term_memory_window" in sql for sql in fake_postgres[1].statements)
+
+
+def test_postgres_never_repeats_only_the_end_of_a_transaction(fake_postgres):
+    store = ShortTermStore("external", "postgresql://x")
+    store.db.execute("INSERT 1")
+    fake_postgres[0].lost = True
+
+    with pytest.raises(RuntimeError, match="closed"):
+        store.db.execute("INSERT 2")
+
+    assert len(fake_postgres) == 1
+
+
+def test_postgres_repeats_nothing_once_the_scope_lock_is_lost(fake_postgres):
+    store = ShortTermStore("external", "postgresql://x")
+
+    with pytest.raises(RuntimeError, match="closed"):
+        with store.db.scope_lock("key"):
+            fake_postgres[0].lost = True
+            store.db.execute("INSERT 1")
+
+    assert "INSERT 1" not in fake_postgres[1].statements
+
+
+def test_postgres_store_works_again_after_a_failed_statement(fake_postgres):
+    store = ShortTermStore("external", "postgresql://x")
+    with pytest.raises(RuntimeError, match="syntax error"):
+        store.db.execute("BROKEN")
+
+    store.ping()

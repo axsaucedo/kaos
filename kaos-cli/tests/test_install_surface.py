@@ -95,3 +95,68 @@ def test_access_control_off_scales_pdp_to_zero():
     assert run.call_args_list[0].args[0] == [
         "kubectl", "scale", "deployment/kaos-pdp", "-n", "kaos-system", "--replicas=0"
     ]
+
+
+def _kubectl_and_helm(monkeypatch, *, helm=None, kubectl=None):
+    """Replace both programs and return the kubectl calls."""
+    calls = []
+    ok = SimpleNamespace(returncode=0, stdout="crds", stderr="")
+
+    def run_kubectl(args, check=True, **kwargs):
+        calls.append(args)
+        return (kubectl or (lambda _: ok))(args)
+
+    monkeypatch.setattr("kaos_cli.install.check_helm_installed", lambda: True)
+    monkeypatch.setattr("kaos_cli.install._run_kubectl", run_kubectl)
+    monkeypatch.setattr(
+        "kaos_cli.install.run_helm_command",
+        lambda args, check=True: (helm or (lambda _: ok))(args),
+    )
+    return calls
+
+
+def test_install_keeps_the_gateway_crds_of_others_when_the_apply_fails(monkeypatch):
+    from kaos_cli.install import _install_gateway_api
+
+    failed = SimpleNamespace(returncode=1, stdout="", stderr="connection reset")
+    calls = _kubectl_and_helm(monkeypatch, kubectl=lambda _: failed)
+
+    assert _install_gateway_api() is False
+    assert [args for args in calls if args[0] == "delete"] == []
+
+
+def test_uninstall_deletes_nothing_when_the_release_is_not_there(monkeypatch):
+    missing = SimpleNamespace(
+        returncode=1, stdout="", stderr="Error: release: not found"
+    )
+    calls = _kubectl_and_helm(monkeypatch, helm=lambda _: missing)
+
+    result = runner.invoke(app, ["system", "uninstall", "-n", "kaos-sytem"])
+
+    assert result.exit_code == 1
+    assert "not found in namespace 'kaos-sytem'" in result.output
+    assert calls == []
+
+
+def test_uninstall_asks_before_it_deletes_the_resources_of_all_namespaces(monkeypatch):
+    calls = _kubectl_and_helm(monkeypatch)
+
+    refused = runner.invoke(app, ["system", "uninstall"], input="n\n")
+
+    assert "every Agent, MCPServer and ModelAPI in all namespaces" in refused.output
+    assert calls == []
+
+    accepted = runner.invoke(app, ["system", "uninstall", "--yes"])
+
+    assert accepted.exit_code == 0, accepted.output
+    assert ["delete", "agents"] in [args[:2] for args in calls]
+
+
+def test_uninstall_says_that_the_memories_in_postgres_go(monkeypatch):
+    _kubectl_and_helm(monkeypatch)
+
+    refused = runner.invoke(
+        app, ["system", "uninstall", "--pgvector-memory-enabled"], input="n\n"
+    )
+
+    assert "Postgres and all memories in it" in refused.output

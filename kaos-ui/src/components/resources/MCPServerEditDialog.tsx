@@ -23,12 +23,15 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { useWhileOpen } from '@/hooks/useWhileOpen';
 import { useKubernetesConnection } from '@/contexts/KubernetesConnectionContext';
 import { 
   EnvVarEditorWithSecrets, 
   EnvVarEntry, 
   envVarEntriesToK8sEnvVars,
   k8sEnvVarsToEntries,
+  numberOrUndefined,
+  withEnv,
 } from './shared/EnvVarEditorWithSecrets';
 import { LabelsAnnotationsEditor } from '@/components/shared/LabelsAnnotationsEditor';
 import type { MCPServer } from '@/types/kubernetes';
@@ -58,7 +61,8 @@ const recordToArray = (record?: Record<string, string>) =>
 const arrayToRecord = (arr: { key: string; value: string }[]) =>
   arr.filter(item => item.key).reduce((acc, { key, value }) => ({ ...acc, [key]: value }), {});
 
-export function MCPServerEditDialog({ mcpServer, open, onClose }: MCPServerEditDialogProps) {
+export function MCPServerEditDialog({ mcpServer: latest, open, onClose }: MCPServerEditDialogProps) {
+  const mcpServer = useWhileOpen(latest, open);
   const { toast } = useToast();
   const { updateMCPServer } = useKubernetesConnection();
   const [envVars, setEnvVars] = useState<EnvVarEntry[]>([]);
@@ -119,6 +123,7 @@ export function MCPServerEditDialog({ mcpServer, open, onClose }: MCPServerEditD
   const onSubmit = async (data: MCPServerFormData) => {
     try {
       const k8sEnvVars = envVarEntriesToK8sEnvVars(envVars);
+      const gatewayRetries = numberOrUndefined(data.gatewayRetries);
       const labels = arrayToRecord(data.labels);
       const annotations = arrayToRecord(data.annotations);
       
@@ -130,14 +135,15 @@ export function MCPServerEditDialog({ mcpServer, open, onClose }: MCPServerEditD
           annotations: Object.keys(annotations).length > 0 ? annotations : undefined,
         },
         spec: {
+          ...mcpServer.spec,
           runtime: data.runtime,
           params: data.params || undefined,
           serviceAccountName: data.serviceAccountName || undefined,
-          container: k8sEnvVars.length > 0 ? { env: k8sEnvVars } : undefined,
-          gatewayRoute: (data.gatewayTimeout || data.gatewayRetries)
+          container: withEnv(mcpServer.spec.container, k8sEnvVars),
+          gatewayRoute: (data.gatewayTimeout || gatewayRetries !== undefined)
             ? {
                 timeout: data.gatewayTimeout || undefined,
-                retries: data.gatewayRetries || undefined,
+                retries: gatewayRetries,
               }
             : undefined,
         },

@@ -23,12 +23,15 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { useWhileOpen } from '@/hooks/useWhileOpen';
 import { useKubernetesConnection } from '@/contexts/KubernetesConnectionContext';
 import { 
   EnvVarEditorWithSecrets, 
   EnvVarEntry, 
   envVarEntriesToK8sEnvVars,
   k8sEnvVarsToEntries,
+  numberOrUndefined,
+  withEnv,
 } from './shared/EnvVarEditorWithSecrets';
 import { 
   ApiKeySecretPicker, 
@@ -64,7 +67,8 @@ const recordToArray = (record?: Record<string, string>) =>
 const arrayToRecord = (arr: { key: string; value: string }[]) =>
   arr.filter(item => item.key).reduce((acc, { key, value }) => ({ ...acc, [key]: value }), {});
 
-export function ModelAPIEditDialog({ modelAPI, open, onClose }: ModelAPIEditDialogProps) {
+export function ModelAPIEditDialog({ modelAPI: latest, open, onClose }: ModelAPIEditDialogProps) {
+  const modelAPI = useWhileOpen(latest, open);
   const { toast } = useToast();
   const { updateModelAPI } = useKubernetesConnection();
   const [envVars, setEnvVars] = useState<EnvVarEntry[]>([]);
@@ -132,6 +136,7 @@ export function ModelAPIEditDialog({ modelAPI, open, onClose }: ModelAPIEditDial
   const onSubmit = async (data: ModelAPIFormData) => {
     try {
       const k8sEnvVars = envVarEntriesToK8sEnvVars(envVars);
+      const gatewayRetries = numberOrUndefined(data.gatewayRetries);
       const labels = arrayToRecord(data.labels);
       const annotations = arrayToRecord(data.annotations);
       const models = parseModels(data.models);
@@ -145,6 +150,7 @@ export function ModelAPIEditDialog({ modelAPI, open, onClose }: ModelAPIEditDial
         return;
       }
       
+      const proxy = modelAPI.spec.proxyConfig;
       const updatedModelAPI: ModelAPI = {
         ...modelAPI,
         metadata: {
@@ -153,14 +159,21 @@ export function ModelAPIEditDialog({ modelAPI, open, onClose }: ModelAPIEditDial
           annotations: Object.keys(annotations).length > 0 ? annotations : undefined,
         },
         spec: {
+          ...modelAPI.spec,
           mode: data.mode,
           proxyConfig: data.mode === 'Proxy' 
             ? { 
+                ...proxy,
+                env: undefined, // moved to container.env
                 models,
                 provider: data.provider || undefined,
                 apiBase: data.apiBase || undefined,
-                apiKey: pickerValueToApiKeySource(apiKeyValue),
-                configYaml: data.configYamlString ? { fromString: data.configYamlString } : undefined,
+                // The form can't show a key from a ConfigMap or a config from a Secret
+                apiKey: pickerValueToApiKeySource(apiKeyValue, proxy?.apiKey)
+                  ?? (apiKeyValue.type === 'none' && proxy?.apiKey?.valueFrom?.configMapKeyRef ? proxy.apiKey : undefined),
+                configYaml: data.configYamlString
+                  ? { fromString: data.configYamlString }
+                  : proxy?.configYaml?.fromSecretKeyRef && { fromSecretKeyRef: proxy.configYaml.fromSecretKeyRef },
               }
             : undefined,
           hostedConfig: data.mode === 'Hosted'
@@ -168,14 +181,14 @@ export function ModelAPIEditDialog({ modelAPI, open, onClose }: ModelAPIEditDial
                 model: data.hostedModel, 
               }
             : undefined,
-          gatewayRoute: (data.gatewayTimeout || data.gatewayRetries)
+          gatewayRoute: (data.gatewayTimeout || gatewayRetries !== undefined)
             ? {
                 timeout: data.gatewayTimeout || undefined,
-                retries: data.gatewayRetries || undefined,
+                retries: gatewayRetries,
               }
             : undefined,
           // env vars now go in container.env
-          container: k8sEnvVars.length > 0 ? { env: k8sEnvVars } : undefined,
+          container: withEnv(modelAPI.spec.container, k8sEnvVars),
         },
       };
 

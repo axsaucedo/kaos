@@ -46,7 +46,7 @@ kaos system install [OPTIONS]
 
 ### kaos system uninstall
 
-Uninstall the KAOS operator.
+Uninstall the KAOS operator. This deletes every Agent, MCPServer and ModelAPI in all namespaces. MemoryStores stay.
 
 ```bash
 kaos system uninstall [OPTIONS]
@@ -59,6 +59,7 @@ kaos system uninstall [OPTIONS]
 | `--monitoring-enabled` | | Also uninstall monitoring (`signoz` or `jaeger`) |
 | `--gateway-enabled` | false | Also uninstall Gateway API (Envoy Gateway) |
 | `--metallb-enabled` | false | Also uninstall MetalLB |
+| `--yes` | false | Skip the confirmation prompt |
 
 ### kaos system status
 

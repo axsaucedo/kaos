@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/badge';
 import { useKubernetesStore } from '@/stores/kubernetesStore';
 import { CreateSecretDialog } from '@/components/kubernetes/CreateSecretDialog';
 import type { ApiKeySource } from '@/types/kubernetes';
+import { toSecretKeyRef } from './EnvVarEditorWithSecrets';
 
 export type ApiKeyType = 'none' | 'value' | 'secretKeyRef';
 
@@ -216,13 +217,13 @@ export function ApiKeySecretPicker({
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
-export function pickerValueToApiKeySource(value: ApiKeySecretPickerProps['value']): ApiKeySource | undefined {
+export function pickerValueToApiKeySource(value: ApiKeySecretPickerProps['value'], before?: ApiKeySource): ApiKeySource | undefined {
   switch (value.type) {
     case 'value':
       return value.directValue ? { value: value.directValue } : undefined;
     case 'secretKeyRef':
       return value.secretName && value.secretKey
-        ? { valueFrom: { secretKeyRef: { name: value.secretName, key: value.secretKey } } }
+        ? { valueFrom: { secretKeyRef: toSecretKeyRef(value.secretName, value.secretKey, before?.valueFrom?.secretKeyRef) } }
         : undefined;
     default:
       return undefined;

@@ -417,8 +417,9 @@ def uninstall(
         "--pgvector-memory-enabled",
         help="Also uninstall the development pgvector Postgres.",
     ),
+    yes: bool = typer.Option(False, "--yes", help="Skip the confirmation prompt."),
 ) -> None:
-    """Uninstall the KAOS operator."""
+    """Uninstall the KAOS operator and delete every Agent, MCPServer and ModelAPI."""
     if monitoring_enabled is not None and monitoring_enabled not in MONITORING_BACKENDS:
         typer.echo(
             f"Error: Invalid monitoring backend '{monitoring_enabled}'. Options: {', '.join(MONITORING_BACKENDS)}",
@@ -432,6 +433,7 @@ def uninstall(
         gateway_enabled=gateway_enabled,
         metallb_enabled=metallb_enabled,
         pgvector_memory_enabled=pgvector_memory_enabled,
+        yes=yes,
     )
 
 

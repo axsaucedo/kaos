@@ -1,5 +1,8 @@
 """Server-side rolling summary and forget endpoint tests."""
 
+from contextlib import contextmanager
+from typing import Any
+
 from fastapi.testclient import TestClient
 
 from kaos_memory.config import ShortTermTierConfig
@@ -151,3 +154,85 @@ def test_user_forget_clears_all_attributed_tiers_and_preserves_other_users(tmp_p
     assert short_term.summary(bob)
     assert short_term.active_window(bob) == [("assistant", "bob control")]
     assert longterm.facts == [{"principal": "bob", "agent": "agent-a", "memory": "bob control"}]
+
+
+def test_agent_forget_for_one_user_keeps_the_conversations_of_other_users(tmp_path):
+    short_term = ShortTermStore("local", str(tmp_path / "w.db"), group="team-a")
+    alice = Scope(
+        level=ScopeLevel.AGENT, principal="alice", agent_client_id="agent-a", session_id="alice-1"
+    )
+    bob = alice.model_copy(update={"principal": "bob", "session_id": "bob-1"})
+    for scope in (alice, bob):
+        short_term.add(scope, [("user", f"words of {scope.principal}")])
+
+    response = _client(_RecordingLongTerm(), short_term).post(
+        "/v1/forget",
+        json={"scope": {"level": "agent", "agent_client_id": "agent-a", "principal": "alice"}},
+    )
+
+    assert response.status_code == 200
+    assert short_term.active_window(alice) == []
+    assert short_term.active_window(bob) == [("user", "words of bob")]
+
+
+def test_an_empty_answer_of_the_model_keeps_the_digest_and_the_turns(tmp_path):
+    answers = iter(["alice likes tea", " ", "alice likes tea and coffee"])
+    seen = []
+
+    def summarizer(prior, folded):
+        seen.append((prior, [content for _, content in folded]))
+        return next(answers)
+
+    scheduled = []
+    short_term = ShortTermStore(
+        "local",
+        str(tmp_path / "w.db"),
+        ShortTermTierConfig(token_budget=4, rolling_summary=True),
+        summarizer,
+        scheduler=scheduled.append,
+    )
+    scope = Scope(level=ScopeLevel.USER, principal="alice", session_id="session-1")
+    for number in range(3):
+        short_term.add(scope, [("user", f"message number {number} with several tokens")])
+        if scheduled:
+            try:
+                scheduled.pop()()
+            except ValueError:
+                pass
+    assert short_term.summary(scope) == "alice likes tea"
+
+    short_term.fold_pending_into_summary(scope)
+
+    assert seen[-1] == ("alice likes tea", ["message number 1 with several tokens"])
+    assert short_term.summary(scope) == "alice likes tea and coffee"
+
+
+def test_forget_waits_for_a_fold_on_another_replica(monkeypatch):
+    store = ShortTermStore("local", ":memory:")
+    scope = Scope(level=ScopeLevel.SESSION, principal="alice", session_id="run-1")
+    store.add(scope, [("user", "words of alice")])
+    held = []
+    deleted = []
+    execute = store.db.execute
+
+    @contextmanager
+    def scope_lock(key):
+        held.append(key)
+        yield
+        held.pop()
+
+    def noting(sql: str, params: tuple[Any, ...] = ()):
+        if sql.startswith("DELETE"):
+            deleted.append((sql.split()[2], held == [params[0]]))
+        return execute(sql, params)
+
+    monkeypatch.setattr(store.db, "scope_lock", scope_lock)
+    monkeypatch.setattr(store.db, "execute", noting)
+    store.delete(scope)
+
+    assert deleted == [
+        ("short_term_memory_window", True),
+        ("medium_term_memory_summaries", True),
+        ("conversational_memory_attribution", True),
+    ]
+    assert store.active_window(scope) == []

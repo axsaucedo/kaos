@@ -70,6 +70,11 @@ func (r *MemoryStoreReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 		return ctrl.Result{Requeue: true}, nil
 	}
 
+	// Before anything can hold the store back: until then, deleting it deletes its memories.
+	if err := r.releasePVC(ctx, store); err != nil {
+		return ctrl.Result{}, err
+	}
+
 	// Resolve and ready-gate the referenced ModelAPIs before deploying.
 	modelEnv, requeue, err := r.resolveModelEnv(ctx, store)
 	if err != nil {
@@ -197,7 +202,25 @@ func (r *MemoryStoreReconciler) holdPending(ctx context.Context, store *kaosv1al
 	return nil
 }
 
-// reconcilePVC ensures the local-mode PersistentVolumeClaim exists.
+// releasePVC takes the store off a claim that an earlier version made it the owner of. It
+// also looks at external stores, since a store may have been local before.
+func (r *MemoryStoreReconciler) releasePVC(ctx context.Context, store *kaosv1alpha1.MemoryStore) error {
+	pvc := &corev1.PersistentVolumeClaim{}
+	err := r.Get(ctx, types.NamespacedName{Name: memoryStorePVCName(store.Name), Namespace: store.Namespace}, pvc)
+	if err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	if !metav1.IsControlledBy(pvc, store) {
+		return nil
+	}
+	if err := controllerutil.RemoveControllerReference(store, pvc, r.Scheme); err != nil {
+		return err
+	}
+	return r.Update(ctx, pvc)
+}
+
+// reconcilePVC ensures the local-mode PersistentVolumeClaim exists. The claim has no
+// owner, so the memories stay when the store is deleted.
 func (r *MemoryStoreReconciler) reconcilePVC(ctx context.Context, store *kaosv1alpha1.MemoryStore) error {
 	log := log.FromContext(ctx)
 	pvcName := memoryStorePVCName(store.Name)
@@ -234,9 +257,6 @@ func (r *MemoryStoreReconciler) reconcilePVC(ctx context.Context, store *kaosv1a
 			},
 		},
 	}
-	if err := controllerutil.SetControllerReference(store, pvc, r.Scheme); err != nil {
-		return err
-	}
 	log.Info("Creating PersistentVolumeClaim", "name", pvcName)
 	return r.Create(ctx, pvc)
 }
@@ -268,7 +288,9 @@ func (r *MemoryStoreReconciler) reconcileDeployment(ctx context.Context, store *
 
 	currentHash := existing.Spec.Template.Annotations[util.PodSpecHashAnnotation]
 	desiredHash := desired.Spec.Template.Annotations[util.PodSpecHashAnnotation]
-	if currentHash != desiredHash {
+	// A local store of an earlier version may keep its pod spec, but not its rolling update.
+	strategyChanged := desired.Spec.Strategy.Type != "" && existing.Spec.Strategy.Type != desired.Spec.Strategy.Type
+	if currentHash != desiredHash || strategyChanged {
 		log.Info("Updating Deployment due to spec change", "name", name)
 		existing.Spec = desired.Spec
 		if err := r.Update(ctx, existing); err != nil {
@@ -362,6 +384,10 @@ func (r *MemoryStoreReconciler) constructDeployment(store *kaosv1alpha1.MemorySt
 				Spec: podSpec,
 			},
 		},
+	}
+	if store.Spec.Storage.Type == kaosv1alpha1.MemoryStorageLocal {
+		// The embedded stores allow 1 writer, so the old pod has to stop first.
+		deployment.Spec.Strategy.Type = appsv1.RecreateDeploymentStrategyType
 	}
 	return deployment, nil
 }
@@ -646,7 +672,6 @@ func (r *MemoryStoreReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		For(&kaosv1alpha1.MemoryStore{}).
 		Owns(&appsv1.Deployment{}).
 		Owns(&corev1.Service{}).
-		Owns(&corev1.PersistentVolumeClaim{}).
 		Owns(&policyv1.PodDisruptionBudget{}).
 		Complete(r)
 }

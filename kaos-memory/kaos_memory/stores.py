@@ -170,6 +170,8 @@ class _Backend:
     def __init__(self, storage_type: str, target: str):
         self.kind = storage_type
         self._conn: Any
+        self._unsaved_writes = False
+        self._locked = False
         if storage_type == "local":
             self._conn = sqlite3.connect(target, check_same_thread=False)
             self.ph = "?"
@@ -177,7 +179,8 @@ class _Backend:
         elif storage_type == "external":
             import psycopg
 
-            self._conn = psycopg.connect(target)
+            self._connect = lambda: psycopg.connect(target)
+            self._conn = self._connect()
             self.ph = "%s"
             serial = "BIGSERIAL PRIMARY KEY"
         else:
@@ -204,25 +207,49 @@ class _Backend:
             return
         self.execute("SELECT pg_advisory_lock(hashtext(?)::bigint)", (key,))
         self.commit()
+        self._locked = True
         try:
             yield
         finally:
+            self._locked = False
             self.execute("SELECT pg_advisory_unlock(hashtext(?)::bigint)", (key,))
             self.commit()
 
     def execute(self, sql: str, params: Tuple[Any, ...] = ()) -> Any:
-        sql = sql.replace("?", self.ph) if self.ph != "?" else sql
-        cur = self._conn.cursor()
-        cur.execute(sql, params)
-        return cur
+        return self._run("execute", sql, params)
 
     def executemany(self, sql: str, seq_of_params: List[Tuple[Any, ...]]) -> Any:
+        return self._run("executemany", sql, seq_of_params)
+
+    def _run(self, method: str, sql: str, params: Any) -> Any:
+        """Run a statement, and leave the connection usable for the next one if it fails.
+
+        A lost connection shows only when a statement fails. If no unsaved write and no lock
+        went with the connection, the statement runs again on a new one.
+        """
         sql = sql.replace("?", self.ph) if self.ph != "?" else sql
+        repeatable = not (self._unsaved_writes or self._locked)
+        if self.kind == "external" and self._conn.closed:
+            self._conn = self._connect()
         cur = self._conn.cursor()
-        cur.executemany(sql, seq_of_params)
+        try:
+            getattr(cur, method)(sql, params)
+        except Exception:
+            self._unsaved_writes = False
+            if self.kind != "external" or not self._conn.closed:
+                self._conn.rollback()
+                raise
+            if not repeatable:
+                raise
+            self._conn = self._connect()
+            cur = self._conn.cursor()
+            getattr(cur, method)(sql, params)
+        if not sql.startswith("SELECT"):
+            self._unsaved_writes = True
         return cur
 
     def commit(self) -> None:
+        self._unsaved_writes = False
         self._conn.commit()
 
     def close(self) -> None:
@@ -351,33 +378,45 @@ class ShortTermStore:
         return self.summary(scope), self.active_window(scope)
 
     def delete(self, scope: Scope) -> None:
-        """Delete conversational memory carrying the requested owner key."""
+        """Delete conversational memory carrying every owner key the scope names."""
         if scope.level is ScopeLevel.SESSION:
             owner_key = f"run:{scope.session_id}"
             keys = {scope_key(scope, self.group)}
         else:
             owner_key = scope_owner_key(scope, self.group)
             keys = set()
+        required = {owner_key}
+        if scope.level is ScopeLevel.AGENT and scope.principal is not None:
+            required.add(f"user_id:{scope.principal}")
         with self._lock:
-            rows = self.db.execute(
-                "SELECT scope_key FROM conversational_memory_attribution WHERE owner_key = ?",
-                (owner_key,),
-            ).fetchall()
-            keys.update(key for (key,) in rows)
+            owned = [
+                {
+                    key
+                    for (key,) in self.db.execute(
+                        "SELECT scope_key FROM conversational_memory_attribution "
+                        "WHERE owner_key = ?",
+                        (owner,),
+                    ).fetchall()
+                }
+                for owner in required
+            ]
+            keys.update(set.intersection(*owned))
             # Also find composite keys written by earlier versions so scoped erasure
             # continues to clean up pre-change conversational rows.
             for table in ("short_term_memory_window", "medium_term_memory_summaries"):
                 rows = self.db.execute(f"SELECT DISTINCT scope_key FROM {table}").fetchall()
-                keys.update(key for (key,) in rows if owner_key in key.split("|"))
-            for key in keys:
-                self.db.execute("DELETE FROM short_term_memory_window WHERE scope_key = ?", (key,))
-                self.db.execute(
-                    "DELETE FROM medium_term_memory_summaries WHERE scope_key = ?", (key,)
-                )
-                self.db.execute(
-                    "DELETE FROM conversational_memory_attribution WHERE scope_key = ?", (key,)
-                )
+                keys.update(key for (key,) in rows if required <= set(key.split("|")))
             self.db.commit()
+            for key in sorted(keys):
+                # A fold on another replica holds this lock while it writes a digest.
+                with self.db.scope_lock(key):
+                    for table in (
+                        "short_term_memory_window",
+                        "medium_term_memory_summaries",
+                        "conversational_memory_attribution",
+                    ):
+                        self.db.execute(f"DELETE FROM {table} WHERE scope_key = ?", (key,))
+                    self.db.commit()
 
     def clear(self, scope: Scope) -> None:
         """Backward-compatible alias for :meth:`delete`."""
@@ -402,6 +441,8 @@ class ShortTermStore:
                 return
             turns = [(role, content) for _, role, content in pending]
             new_summary = self.summarizer(self._load_summary(key), turns)
+            if not (new_summary or "").strip():
+                raise ValueError("the summarizer returned an empty summary")
             next_version = self._next_summary_version(key)
             self.db.execute(
                 "INSERT INTO medium_term_memory_summaries "

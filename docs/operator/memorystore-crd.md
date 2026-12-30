@@ -100,6 +100,8 @@ spec:
         size: "5Gi"
 ```
 
+The claim `memorystore-<name>-data` stays when you delete the `MemoryStore`, and a new store of the same name uses it again. To erase the memories too, delete the claim: `kubectl delete pvc memorystore-<name>-data`.
+
 ### External
 
 External mode connects the memory service to a managed pgvector database via a DSN stored in a Kubernetes Secret. Because the service is stateless over the shared database, this mode runs multiple replicas and is the production path.
@@ -185,7 +187,7 @@ When ready, the store exposes an endpoint of the form `http://memorystore-<name>
 
 ## High availability and operations
 
-**Replicas and disruption budget.** External stores are stateless over the shared pgvector database, so they default to two replicas and are guarded by a `PodDisruptionBudget` pinning `minAvailable: 1` — voluntary disruptions (node drains, rollouts) cannot drain the fleet to zero. Local stores are single-writer over a PersistentVolume and stay at one replica with no budget. Set `replicas` explicitly to override the external default; local mode rejects any value other than 1.
+**Replicas and disruption budget.** External stores are stateless over the shared pgvector database, so they default to two replicas and are guarded by a `PodDisruptionBudget` pinning `minAvailable: 1` — voluntary disruptions (node drains, rollouts) cannot drain the fleet to zero. Local stores are single-writer over a PersistentVolume and stay at one replica with no budget, and an update stops the old pod before it starts the new one. Set `replicas` explicitly to override the external default; local mode rejects any value other than 1.
 
 **Health and readiness.** The service exposes `/healthz` (liveness: the process is up) and `/readyz` (readiness: both memory tiers are reachable, returning 503 otherwise). The operator wires these as the Deployment's liveness and readiness probes, so a store only reports `Ready` once it can serve.
 

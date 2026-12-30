@@ -502,6 +502,7 @@ def build_service(settings: MemorySettings) -> MemoryService:
     runner = BackgroundRunner(
         concurrency=settings.extraction_concurrency,
         max_retries=settings.extraction_max_retries,
+        retry_delay=5.0,
     )
     longterm = LongTermStore(
         storage,
