@@ -401,8 +401,14 @@ class _FakePostgresConnection:
         self.statements.append(sql)
         return self
 
+    def executemany(self, sql, seq_of_params):
+        return self.execute(sql)
+
     def fetchone(self):
         return (1,)
+
+    def fetchall(self):
+        return []
 
     def commit(self):
         pass
@@ -439,6 +445,18 @@ def test_postgres_repeats_the_statement_that_finds_the_connection_lost(fake_post
     store.db.execute("INSERT 1")
 
     assert fake_postgres[1].statements == ["INSERT 1"]
+
+
+def test_postgres_keeps_the_first_turns_after_a_restart(fake_postgres):
+    store = ShortTermStore("external", "postgresql://x")
+    scope = Scope(level=ScopeLevel.SESSION, principal="alice", session_id="run-1")
+    store.add(scope, [("user", "before")])
+    store.active_window(scope)
+    fake_postgres[0].lost = True
+
+    store.add(scope, [("user", "after")])
+
+    assert any("short_term_memory_window" in sql for sql in fake_postgres[1].statements)
 
 
 def test_postgres_never_repeats_only_the_end_of_a_transaction(fake_postgres):

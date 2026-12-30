@@ -170,7 +170,7 @@ class _Backend:
     def __init__(self, storage_type: str, target: str):
         self.kind = storage_type
         self._conn: Any
-        self._in_transaction = False
+        self._unsaved_writes = False
         self._locked = False
         if storage_type == "local":
             self._conn = sqlite3.connect(target, check_same_thread=False)
@@ -224,18 +224,18 @@ class _Backend:
     def _run(self, method: str, sql: str, params: Any) -> Any:
         """Run a statement, and leave the connection usable for the next one if it fails.
 
-        A lost connection shows only when a statement fails. If that is the first one of its
-        transaction and no lock went with the connection, it runs again on a new one.
+        A lost connection shows only when a statement fails. If no unsaved write and no lock
+        went with the connection, the statement runs again on a new one.
         """
         sql = sql.replace("?", self.ph) if self.ph != "?" else sql
-        repeatable = not (self._in_transaction or self._locked)
+        repeatable = not (self._unsaved_writes or self._locked)
         if self.kind == "external" and self._conn.closed:
             self._conn = self._connect()
         cur = self._conn.cursor()
         try:
             getattr(cur, method)(sql, params)
         except Exception:
-            self._in_transaction = False
+            self._unsaved_writes = False
             if self.kind != "external" or not self._conn.closed:
                 self._conn.rollback()
                 raise
@@ -244,11 +244,12 @@ class _Backend:
             self._conn = self._connect()
             cur = self._conn.cursor()
             getattr(cur, method)(sql, params)
-        self._in_transaction = True
+        if not sql.startswith("SELECT"):
+            self._unsaved_writes = True
         return cur
 
     def commit(self) -> None:
-        self._in_transaction = False
+        self._unsaved_writes = False
         self._conn.commit()
 
     def close(self) -> None:
