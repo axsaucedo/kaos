@@ -10,6 +10,7 @@ export interface EnvVar {
     secretKeyRef?: {
       name: string;
       key: string;
+      optional?: boolean;
     };
     configMapKeyRef?: {
       name: string;
@@ -49,6 +50,7 @@ export interface ApiKeyValueFrom {
   secretKeyRef?: {
     name: string;
     key: string;
+    optional?: boolean;
   };
   // ConfigMapKeyRef is a reference to a configmap key
   configMapKeyRef?: {

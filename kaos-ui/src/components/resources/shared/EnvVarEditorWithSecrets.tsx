@@ -20,13 +20,15 @@ import { useKubernetesStore } from '@/stores/kubernetesStore';
 import { CreateSecretDialog } from '@/components/kubernetes/CreateSecretDialog';
 import type { EnvVar } from '@/types/kubernetes';
 
+type SecretKeyRef = NonNullable<NonNullable<EnvVar['valueFrom']>['secretKeyRef']>;
+
 export interface EnvVarEntry {
   name: string;
   value: string;
   valueType: 'plain' | 'secret';
   secretName?: string;
   secretKey?: string;
-  // A source that the editor can't show, such as a ConfigMap
+  // The source as it was read, with what the editor can't show, such as a ConfigMap
   valueFrom?: EnvVar['valueFrom'];
 }
 
@@ -235,6 +237,12 @@ export function EnvVarEditorWithSecrets({
   );
 }
 
+/** The reference as it was read if it still names the same key, so that `optional` stays. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function toSecretKeyRef(name: string, key: string, before?: SecretKeyRef): SecretKeyRef {
+  return before?.name === name && before.key === key ? before : { name, key };
+}
+
 // eslint-disable-next-line react-refresh/only-export-components
 export function envVarEntriesToK8sEnvVars(entries: EnvVarEntry[]): EnvVar[] {
   return entries
@@ -243,15 +251,10 @@ export function envVarEntriesToK8sEnvVars(entries: EnvVarEntry[]): EnvVar[] {
       if (e.valueType === 'secret' && e.secretName && e.secretKey) {
         return {
           name: e.name,
-          valueFrom: {
-            secretKeyRef: {
-              name: e.secretName,
-              key: e.secretKey,
-            },
-          },
+          valueFrom: { secretKeyRef: toSecretKeyRef(e.secretName, e.secretKey, e.valueFrom?.secretKeyRef) },
         };
       }
-      if (e.valueType === 'plain' && e.valueFrom && !e.value) {
+      if (e.valueType === 'plain' && e.valueFrom && !e.valueFrom.secretKeyRef && !e.value) {
         return { name: e.name, valueFrom: e.valueFrom };
       }
       return {
@@ -285,6 +288,7 @@ export function k8sEnvVarsToEntries(envVars?: EnvVar[]): EnvVarEntry[] {
         valueType: 'secret' as const,
         secretName: e.valueFrom.secretKeyRef.name,
         secretKey: e.valueFrom.secretKeyRef.key,
+        valueFrom: e.valueFrom,
       };
     }
     return {

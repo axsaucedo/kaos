@@ -169,7 +169,7 @@ export function ModelAPIEditDialog({ modelAPI: latest, open, onClose }: ModelAPI
                 provider: data.provider || undefined,
                 apiBase: data.apiBase || undefined,
                 // The form can't show a key from a ConfigMap or a config from a Secret
-                apiKey: pickerValueToApiKeySource(apiKeyValue)
+                apiKey: pickerValueToApiKeySource(apiKeyValue, proxy?.apiKey)
                   ?? (apiKeyValue.type === 'none' && proxy?.apiKey?.valueFrom?.configMapKeyRef ? proxy.apiKey : undefined),
                 configYaml: data.configYamlString
                   ? { fromString: data.configYamlString }

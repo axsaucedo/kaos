@@ -29,6 +29,7 @@ const container = {
   resources: { limits: { memory: '1Gi' } },
   env: [
     { name: 'PLAIN', value: 'x' },
+    { name: 'MAYBE', valueFrom: { secretKeyRef: { name: 'keys', key: 'x', optional: true } } },
     { name: 'FROM_MAP', valueFrom: { configMapKeyRef: { name: 'settings', key: 'x' } } },
   ],
 };
@@ -80,6 +81,19 @@ describe('saving an edit form without a change', () => {
     } as unknown as Agent;
 
     expect(await saved(<AgentEditDialog agent={agent} open onClose={() => {}} />)).toEqual(agent);
+  });
+
+  it('keeps the optional key of a model API', async () => {
+    const apiKey = { valueFrom: { secretKeyRef: { name: 'keys', key: 'api', optional: true } } };
+    const modelAPI = {
+      apiVersion: 'kaos.tools/v1alpha1',
+      kind: 'ModelAPI',
+      metadata,
+      spec: { mode: 'Proxy', proxyConfig: { models: ['gpt'], apiKey } },
+    } as unknown as ModelAPI;
+
+    const { spec } = await saved(<ModelAPIEditDialog modelAPI={modelAPI} open onClose={() => {}} />);
+    expect(spec.proxyConfig.apiKey).toEqual(apiKey);
   });
 
   it('keeps an agent reachable that names no network settings', async () => {
