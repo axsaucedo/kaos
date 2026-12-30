@@ -405,15 +405,17 @@ class ShortTermStore:
             for table in ("short_term_memory_window", "medium_term_memory_summaries"):
                 rows = self.db.execute(f"SELECT DISTINCT scope_key FROM {table}").fetchall()
                 keys.update(key for (key,) in rows if required <= set(key.split("|")))
-            for key in keys:
-                self.db.execute("DELETE FROM short_term_memory_window WHERE scope_key = ?", (key,))
-                self.db.execute(
-                    "DELETE FROM medium_term_memory_summaries WHERE scope_key = ?", (key,)
-                )
-                self.db.execute(
-                    "DELETE FROM conversational_memory_attribution WHERE scope_key = ?", (key,)
-                )
             self.db.commit()
+            for key in sorted(keys):
+                # A fold on another replica holds this lock while it writes a digest.
+                with self.db.scope_lock(key):
+                    for table in (
+                        "short_term_memory_window",
+                        "medium_term_memory_summaries",
+                        "conversational_memory_attribution",
+                    ):
+                        self.db.execute(f"DELETE FROM {table} WHERE scope_key = ?", (key,))
+                    self.db.commit()
 
     def clear(self, scope: Scope) -> None:
         """Backward-compatible alias for :meth:`delete`."""

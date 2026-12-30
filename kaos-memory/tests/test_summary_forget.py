@@ -1,5 +1,7 @@
 """Server-side rolling summary and forget endpoint tests."""
 
+from contextlib import contextmanager
+
 from fastapi.testclient import TestClient
 
 from kaos_memory.config import ShortTermTierConfig
@@ -202,3 +204,34 @@ def test_an_empty_answer_of_the_model_keeps_the_digest_and_the_turns(tmp_path):
 
     assert seen[-1] == ("alice likes tea", ["message number 1 with several tokens"])
     assert short_term.summary(scope) == "alice likes tea and coffee"
+
+
+def test_forget_waits_for_a_fold_on_another_replica():
+    store = ShortTermStore("local", ":memory:")
+    scope = Scope(level=ScopeLevel.SESSION, principal="alice", session_id="run-1")
+    store.add(scope, [("user", "words of alice")])
+    held = []
+    deleted = []
+    execute = store.db.execute
+
+    @contextmanager
+    def scope_lock(key):
+        held.append(key)
+        yield
+        held.pop()
+
+    def noting(sql, params=()):
+        if sql.startswith("DELETE"):
+            deleted.append((sql.split()[2], held == [params[0]]))
+        return execute(sql, params)
+
+    store.db.scope_lock = scope_lock
+    store.db.execute = noting
+    store.delete(scope)
+
+    assert deleted == [
+        ("short_term_memory_window", True),
+        ("medium_term_memory_summaries", True),
+        ("conversational_memory_attribution", True),
+    ]
+    assert store.active_window(scope) == []
