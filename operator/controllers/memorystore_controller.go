@@ -70,6 +70,11 @@ func (r *MemoryStoreReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 		return ctrl.Result{Requeue: true}, nil
 	}
 
+	// Before anything can hold the store back: until then, deleting it deletes its memories.
+	if err := r.releasePVC(ctx, store); err != nil {
+		return ctrl.Result{}, err
+	}
+
 	// Resolve and ready-gate the referenced ModelAPIs before deploying.
 	modelEnv, requeue, err := r.resolveModelEnv(ctx, store)
 	if err != nil {
@@ -197,6 +202,23 @@ func (r *MemoryStoreReconciler) holdPending(ctx context.Context, store *kaosv1al
 	return nil
 }
 
+// releasePVC takes the store off a claim that an earlier version made it the owner of. It
+// also looks at external stores, since a store may have been local before.
+func (r *MemoryStoreReconciler) releasePVC(ctx context.Context, store *kaosv1alpha1.MemoryStore) error {
+	pvc := &corev1.PersistentVolumeClaim{}
+	err := r.Get(ctx, types.NamespacedName{Name: memoryStorePVCName(store.Name), Namespace: store.Namespace}, pvc)
+	if err != nil {
+		return client.IgnoreNotFound(err)
+	}
+	if !metav1.IsControlledBy(pvc, store) {
+		return nil
+	}
+	if err := controllerutil.RemoveControllerReference(store, pvc, r.Scheme); err != nil {
+		return err
+	}
+	return r.Update(ctx, pvc)
+}
+
 // reconcilePVC ensures the local-mode PersistentVolumeClaim exists. The claim has no
 // owner, so the memories stay when the store is deleted.
 func (r *MemoryStoreReconciler) reconcilePVC(ctx context.Context, store *kaosv1alpha1.MemoryStore) error {
@@ -206,14 +228,8 @@ func (r *MemoryStoreReconciler) reconcilePVC(ctx context.Context, store *kaosv1a
 	pvc := &corev1.PersistentVolumeClaim{}
 	err := r.Get(ctx, types.NamespacedName{Name: pvcName, Namespace: store.Namespace}, pvc)
 	if err == nil {
-		// PVCs are immutable in the fields we manage; only the owner of earlier versions goes.
-		if !metav1.IsControlledBy(pvc, store) {
-			return nil
-		}
-		if err := controllerutil.RemoveControllerReference(store, pvc, r.Scheme); err != nil {
-			return err
-		}
-		return r.Update(ctx, pvc)
+		// PVCs are immutable in the fields we manage; leave existing claims untouched.
+		return nil
 	}
 	if !apierrors.IsNotFound(err) {
 		return err
@@ -272,7 +288,9 @@ func (r *MemoryStoreReconciler) reconcileDeployment(ctx context.Context, store *
 
 	currentHash := existing.Spec.Template.Annotations[util.PodSpecHashAnnotation]
 	desiredHash := desired.Spec.Template.Annotations[util.PodSpecHashAnnotation]
-	if currentHash != desiredHash {
+	// A local store of an earlier version may keep its pod spec, but not its rolling update.
+	strategyChanged := desired.Spec.Strategy.Type != "" && existing.Spec.Strategy.Type != desired.Spec.Strategy.Type
+	if currentHash != desiredHash || strategyChanged {
 		log.Info("Updating Deployment due to spec change", "name", name)
 		existing.Spec = desired.Spec
 		if err := r.Update(ctx, existing); err != nil {
