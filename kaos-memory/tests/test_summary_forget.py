@@ -1,6 +1,7 @@
 """Server-side rolling summary and forget endpoint tests."""
 
 from contextlib import contextmanager
+from typing import Any
 
 from fastapi.testclient import TestClient
 
@@ -206,7 +207,7 @@ def test_an_empty_answer_of_the_model_keeps_the_digest_and_the_turns(tmp_path):
     assert short_term.summary(scope) == "alice likes tea and coffee"
 
 
-def test_forget_waits_for_a_fold_on_another_replica():
+def test_forget_waits_for_a_fold_on_another_replica(monkeypatch):
     store = ShortTermStore("local", ":memory:")
     scope = Scope(level=ScopeLevel.SESSION, principal="alice", session_id="run-1")
     store.add(scope, [("user", "words of alice")])
@@ -220,13 +221,13 @@ def test_forget_waits_for_a_fold_on_another_replica():
         yield
         held.pop()
 
-    def noting(sql, params=()):
+    def noting(sql: str, params: tuple[Any, ...] = ()):
         if sql.startswith("DELETE"):
             deleted.append((sql.split()[2], held == [params[0]]))
         return execute(sql, params)
 
-    store.db.scope_lock = scope_lock
-    store.db.execute = noting
+    monkeypatch.setattr(store.db, "scope_lock", scope_lock)
+    monkeypatch.setattr(store.db, "execute", noting)
     store.delete(scope)
 
     assert deleted == [
