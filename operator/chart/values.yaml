@@ -10,7 +10,7 @@ controllerManager:
       readOnlyRootFilesystem: true
     image:
       repository: axsauze/kaos-operator
-      tag: 0.8.12-dev
+      tag: 0.8.13-dev
     imagePullPolicy: IfNotPresent
     resources:
       limits:
@@ -30,10 +30,10 @@ kubernetesClusterDomain: cluster.local
 
 # Default images for agent runtime and MCP servers
 defaultImages:
-  agentRuntime: axsauze/kaos-agent:0.8.12-dev
-  mcpPythonString: axsauze/kaos-mcp-python-string:0.8.12-dev
-  mcpPctxCodemode: axsauze/kaos-mcp-pctx-codemode:0.8.12-dev
-  mcpFastmcpCodemode: axsauze/kaos-mcp-fastmcp-codemode:0.8.12-dev
+  agentRuntime: axsauze/kaos-agent:0.8.13-dev
+  mcpPythonString: axsauze/kaos-mcp-python-string:0.8.13-dev
+  mcpPctxCodemode: axsauze/kaos-mcp-pctx-codemode:0.8.13-dev
+  mcpFastmcpCodemode: axsauze/kaos-mcp-fastmcp-codemode:0.8.13-dev
   # Pinned to a release: upstream pushes :latest from every main-branch commit,
   # so it tracks unreleased work. main has already dropped the --port flag this
   # runtime passes (config moved to a TOML file), which crash-loops the pod.
@@ -42,7 +42,7 @@ defaultImages:
   mcpSlack: zencoderai/slack-mcp:latest
   litellm: ghcr.io/berriai/litellm:main-stable
   ollama: ollama/ollama:latest
-  memoryService: axsauze/kaos-memory-service:0.8.12-dev
+  memoryService: axsauze/kaos-memory-service:0.8.13-dev
 
 # MCP Runtime registry configuration
 mcpRuntimes:
