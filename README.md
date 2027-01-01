@@ -15,8 +15,8 @@
     <p align="center">
       <a href="https://opensource.org/licenses/Apache-2.0"><img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a><br>
       <a href="https://kubernetes.io"><img src="https://img.shields.io/badge/kubernetes-%3E%3D1.28-blue" alt="Kubernetes"></a><br>
-      <a href="https://go.dev"><img src="https://img.shields.io/badge/go-%3E%3D1.21-blue" alt="Go"></a><br>
-      <a href="https://python.org"><img src="https://img.shields.io/badge/python-%3E%3D3.11-blue" alt="Python"></a><br>
+      <a href="https://go.dev"><img src="https://img.shields.io/badge/go-%3E%3D1.27-blue" alt="Go"></a><br>
+      <a href="https://python.org"><img src="https://img.shields.io/badge/python-%3E%3D3.12-blue" alt="Python"></a><br>
     </p>
     <h3 align="center">Docs Nav</h3>
     <p align="center">
@@ -54,7 +54,7 @@ KAOS is a Kubernetes-native framework for deploying and orchestrating AI agents 
 
 ### Option 1: KAOS CLI/UI
 
-For CLI/UI documentation, see the [CLI Guide](https://axsaucedo.github.io/kaos/cli/overview).
+For CLI/UI documentation, see the [CLI Guide](https://axsaucedo.github.io/kaos/latest/cli/overview).
 
 ```bash
 # Install the CLI
@@ -65,7 +65,7 @@ kaos system install
 
 # Create a few resources
 kaos modelapi deploy my-api --mode Hosted --model "smollm2:135m"
-kaos agent deploy my-agent --modelapi my-api --model "smollm2:135m"
+kaos agent deploy my-agent --modelapi my-api --model "smollm2:135m" --wait --wait-timeout 600
 
 # Send a request
 kaos agent invoke my-agent --message "Hello"
@@ -86,7 +86,7 @@ You can also open the UI with telemetry enabled:
 kaos ui --monitoring-enabled
 ```
 
-Make sure you [enable observability](https://axsaucedo.github.io/kaos/v0.1.4/operator/telemetry.html#using-with-signoz).
+Make sure you [enable observability](https://axsaucedo.github.io/kaos/latest/operator/telemetry#using-with-signoz).
 
 
 <img src="docs/public/demo-monitoring.gif">
@@ -121,13 +121,11 @@ kind: MCPServer
 metadata:
   name: echo-tools
 spec:
-  type: python-runtime
-  config:
-    tools:
-      fromString: |
-        def echo(message: str) -> str:
-            """Echo back the message."""
-            return f"Echo: {message}"
+  runtime: python-string
+  params: |
+    def echo(message: str) -> str:
+        """Echo back the message."""
+        return f"Echo: {message}"
 
 ---
 apiVersion: kaos.tools/v1alpha1
@@ -136,24 +134,27 @@ metadata:
   name: assistant
 spec:
   modelAPI: ollama
+  model: "smollm2:135m"
   mcpServers:
     - echo-tools
   config:
     description: "AI assistant with echo tools"
     instructions: "You are a helpful assistant."
-    env:
-      - name: MODEL_NAME
-        value: "ollama/smollm2:135m"
 ```
 
 ```bash
 kubectl apply -f simple-agent.yaml
 
-# Wait for pods to be ready
-kubectl wait --for=condition=ready pod -l agent=assistant --timeout=120s
+# Wait for the agent, which starts once its model and tools are ready
+kubectl wait agent/assistant --for=jsonpath='{.status.ready}'=true --timeout=600s
 
-# Port-forward and test
+# Forward the port, and leave this running
 kubectl port-forward svc/agent-assistant 8000:8000
+```
+
+Send a request from a second terminal:
+
+```bash
 curl http://localhost:8000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model": "assistant", "messages": [{"role": "user", "content": "Hello!"}]}'
@@ -161,15 +162,41 @@ curl http://localhost:8000/v1/chat/completions \
 
 #### Multi-Agent Systems
 
-KAOS supports hierarchical multi-agent systems where a coordinator delegates tasks to specialist agents:
+KAOS supports hierarchical multi-agent systems where a coordinator delegates tasks to specialist agents. This example uses the `ollama` ModelAPI from the first one:
 
 ```yaml
+# multi-agent.yaml
+apiVersion: kaos.tools/v1alpha1
+kind: Agent
+metadata:
+  name: researcher
+spec:
+  modelAPI: ollama
+  model: "smollm2:135m"
+  config:
+    description: "Specialist for research"
+    instructions: "Research the topic and answer with the facts."
+
+---
+apiVersion: kaos.tools/v1alpha1
+kind: Agent
+metadata:
+  name: analyst
+spec:
+  modelAPI: ollama
+  model: "smollm2:135m"
+  config:
+    description: "Specialist for calculations"
+    instructions: "Do the calculation and answer with the result."
+
+---
 apiVersion: kaos.tools/v1alpha1
 kind: Agent
 metadata:
   name: coordinator
 spec:
   modelAPI: ollama
+  model: "smollm2:135m"
   config:
     description: "Coordinator that delegates to specialists"
     instructions: "Delegate research to researcher, calculations to analyst."
@@ -177,6 +204,10 @@ spec:
     access:
       - researcher
       - analyst
+```
+
+```bash
+kubectl apply -f multi-agent.yaml
 ```
 
 See [`operator/config/samples/`](operator/config/samples/) for complete multi-agent examples.
@@ -217,17 +248,19 @@ KAOS agents are powered by [**PAIS**](https://github.com/axsaucedo/pydantic-ai-s
 | Resource | Link |
 |----------|------|
 |  Full Documentation | [axsaucedo.github.io/kaos](https://axsaucedo.github.io/kaos) |
-|  Quick Start | [Getting Started](https://axsaucedo.github.io/kaos/getting-started/quickstart) |
-|  CLI Guide | [CLI Commands](https://axsaucedo.github.io/kaos/cli/commands) |
-|  Web UI | [UI Features](https://axsaucedo.github.io/kaos/ui/features) |
-|  Agent CRD | [Agent Reference](https://axsaucedo.github.io/kaos/operator/agent-crd) |
-|  Multi-Agent | [Multi-Agent Tutorial](https://axsaucedo.github.io/kaos/tutorials/multi-agent) |
+|  Quick Start | [Getting Started](https://axsaucedo.github.io/kaos/latest/getting-started/quickstart) |
+|  CLI Guide | [CLI Commands](https://axsaucedo.github.io/kaos/latest/cli/commands) |
+|  Web UI | [UI Features](https://axsaucedo.github.io/kaos/latest/ui/features) |
+|  Agent CRD | [Agent Reference](https://axsaucedo.github.io/kaos/latest/operator/agent-crd) |
+|  Multi-Agent | [Multi-Agent Example](https://axsaucedo.github.io/kaos/latest/examples/multi-agent-telemetry) |
 
 ## Development
 
+Run each command from the root of the repository:
+
 ```bash
 # Python tests
-cd python && uv sync && uv run pytest tests/ -v
+cd pydantic-ai-server && uv sync --extra dev && uv run pytest tests/ -v
 
 # Go tests  
 cd operator && make test
@@ -244,7 +277,7 @@ See [`operator/config/samples/`](operator/config/samples/) for examples:
 1. **Simple Agent** - Single agent with echo MCP tool
 2. **Multi-Agent** - Coordinator with worker agents
 3. **Hierarchical** - Multi-level agent hierarchy
-4. **Custom Tools** - Dynamic tool creation with `tools.fromString`
+4. **Custom Tools** - Dynamic tool creation with the `python-string` runtime
 
 ## License
 

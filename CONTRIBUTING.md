@@ -6,7 +6,7 @@ Thank you for your interest in contributing! This document provides guidelines a
 
 ### Prerequisites
 
-- Go 1.24+
+- Go 1.27+
 - Python 3.12+
 - Docker
 - kubectl
@@ -21,15 +21,15 @@ Thank you for your interest in contributing! This document provides guidelines a
    cd kaos
    ```
 
-2. **Set up Python environment:**
+2. **Set up Python environment**, from the root of the repository:
    ```bash
-   cd python
+   cd pydantic-ai-server
    python -m venv .venv
    source .venv/bin/activate
-   pip install -e ".[dev]"
+   pip install -e "../kaos-memory[pydantic-ai]" -e ".[dev]"
    ```
 
-3. **Build the operator:**
+3. **Build the operator**, from the root of the repository:
    ```bash
    cd operator
    make build
@@ -39,7 +39,7 @@ Thank you for your interest in contributing! This document provides guidelines a
 
 ```
 kaos/
-├── python/                    # Agent runtime framework
+├── pydantic-ai-server/        # Agent runtime framework
 │   ├── Makefile               # Python build and test targets
 │   └── tests/                 # Python unit tests
 ├── operator/                  # Kubernetes operator (Go/kubebuilder)
@@ -64,10 +64,10 @@ kaos/
 ### Python Unit Tests and Linting
 
 ```bash
-cd python
+cd pydantic-ai-server
 source .venv/bin/activate
 
-# Run tests (39 tests)
+# Run tests
 python -m pytest tests/ -v
 
 # Run linting (required for CI to pass)
@@ -90,7 +90,7 @@ If you have Docker Desktop with Kubernetes enabled:
 
 ```bash
 cd operator
-# Build images and run tests
+# Run tests (operator must be installed)
 make e2e-test
 ```
 
@@ -120,9 +120,9 @@ make kind-delete
 
 The project uses GitHub Actions for CI/CD:
 
-- **`.github/workflows/e2e-tests.yaml`** - E2E tests in KIND (triggered by operator/ or python/ changes)
+- **`.github/workflows/e2e-tests.yaml`** - E2E tests in KIND (triggered by operator/, pydantic-ai-server/, kaos-cli/, kaos-memory/ or docs/examples/ changes)
 - **`.github/workflows/go-tests.yaml`** - Go unit tests (triggered by operator/ changes)
-- **`.github/workflows/python-tests.yaml`** - Python unit tests (triggered by python/ changes)
+- **`.github/workflows/python-tests.yaml`** - Python unit tests (triggered by pydantic-ai-server/, kaos-cli/, kaos-memory/ or operator/config/samples/ changes)
 
 All workflows are triggered on PRs and pushes to `main`, with path filters to avoid unnecessary runs.
 
@@ -163,10 +163,10 @@ act -j go-tests --container-architecture linux/amd64
 
 2. **Make your changes** with clear, atomic commits
 
-3. **Run tests and linting locally** before pushing:
+3. **Run tests and linting locally** before pushing, each part from the root of the repository:
    ```bash
    # Python tests + linting (both required for CI)
-   cd python && source .venv/bin/activate
+   cd pydantic-ai-server && source .venv/bin/activate
    python -m pytest tests/ -v
    make lint
    
@@ -174,8 +174,7 @@ act -j go-tests --container-architecture linux/amd64
    cd operator && make test-unit
    
    # E2E tests (optional but recommended)
-   cd operator && make kind-create
-   cd operator && make kind-e2e-run-tests
+   cd operator && make kind-create && make kind-e2e-run-tests
    ```
 
 4. **Push and create a PR** against `main`
